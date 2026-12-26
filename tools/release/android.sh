@@ -31,6 +31,10 @@ if [ -n "${RELEASE:-}" ] && [ -z "${KEYSTORE:-}" ]; then
     echo "error: a release APK needs the signing key ($SIGNING)" >&2
     exit 1
 fi
+if [ -n "${DINO_PRIVATE:-}" ] && { [ "$GAMES" != dino ] || [ -n "${RELEASE:-}" ] || [ -n "${ROM_SETS:-}" ]; }; then
+    echo "DINO_PRIVATE requires GAMES=dino and a local build without ROM_SETS or RELEASE" >&2
+    exit 1
+fi
 if [ -n "${RELEASE:-}" ] && [ -n "${ROM_SETS:-}" ]; then
     echo "error: a release APK can't have ROM sets packed in" >&2
     exit 1
@@ -96,10 +100,20 @@ if [ -n "${ROM_SETS:-}" ]; then
 fi
 
 set -- -PstagedDir="$STAGED" -PsdlDir="$DEPS/SDL3-$SDL_VERSION"
+if [ "$GAMES" = dino ]; then
+    set -- "$@" -PdinoMobile
+    if [ -n "${DINO_PRIVATE:-}" ]; then
+        python3 "$ROOT/tools/dino_android_packs.py" --bundle "$STAGED/assets"
+        set -- "$@" -PdinoPrivate -PversionCode=2
+        APK="Dino-Mobile-CN-private.apk"
+    elif [ -f "$ROOT/assets/dd_select.pack" ]; then
+        python3 "$ROOT/tools/dino_android_packs.py" --manifest "$STAGED/assets/dino-dd.sha256" --archive
+    fi
+fi
 if [ -n "${KEYSTORE:-}" ]; then
     set -- "$@" -PkeyStore="$KEYSTORE" -PkeyStorePassword="$KEYSTORE_PASSWORD" -PkeyAlias="$KEY_ALIAS" -PkeyPassword="$KEY_PASSWORD"
 fi
 (cd "$ROOT/android" && ./gradlew --console=plain -q assembleRelease "$@")
 cp "$ROOT/android/app/build/outputs/apk/release/app-release.apk" "$OUT/$APK"
-[ -n "${ROM_SETS:-}" ] || check_archive "$OUT/$APK"
+[ -n "${DINO_PRIVATE:-}" ] || [ -n "${ROM_SETS:-}" ] || check_archive "$OUT/$APK"
 echo "wrote $OUT/$APK ($(du -h "$OUT/$APK" | cut -f1))"

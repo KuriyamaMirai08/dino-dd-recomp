@@ -371,59 +371,77 @@ void Raster::LineCps1(int line, const Layers &layers, const uint8_t *videoRam, c
     if (options.markObjects) {
         memset(drawn, 0xFF, sizeof(drawn));
     }
+    const bool hasCustom = options.customSprites != nullptr && options.customSpriteCount > 0;
+    int16_t objSlot[kMaxWidth];
+    uint8_t objHigh[kMaxWidth];
+    uint8_t scrollAboveObj[kMaxWidth];
+    bool objsDrawn = false;
+    if (hasCustom) {
+        for (int x = 0; x < width; x++) {
+            objSlot[x] = 10000;
+        }
+        memset(objHigh, 0, static_cast<size_t>(width));
+        memset(scrollAboveObj, 0, static_cast<size_t>(width));
+    }
     // The layer control's four places, back to front, the objects (0) among them
     const uint16_t control = layers.layerControl, videoControl = layers.videoControl;
     const unsigned order[4] = {(control >> 6) & 3u, (control >> 8) & 3u, (control >> 10) & 3u, (control >> 12) & 3u};
     for (int n = 0; n < 4; n++) {
         const unsigned layer = order[n];
         if (layer == 0) {
-            if (!(options.layerMask & 1)) {
-                continue;
-            }
-            // The objects, the first entry in front: a pixel once one's stays its, shown unless the screen below has a
-            // high pen there
-            const int xShift = options.side - kFirstColumn;
-            uint8_t claimed[kMaxWidth] = {};
-            for (const ObjectTile &t : m_tiles) {
-                if (options.hideObject && options.hideObject(t.entryTile, t.attributes)) {
-                    continue;
+            if (options.layerMask & 1) {
+                if (hasCustom) {
+                    memcpy(objHigh, high, static_cast<size_t>(width));
                 }
-                const int sy = t.y;
-                if (rasterLine < sy || rasterLine >= sy + 16) {
-                    continue;
-                }
-                const int sx = t.x + xShift - (options.object ? options.object(t.entryTile, t.attributes, t.entry) : 0);
-                if (sx <= -16 || sx >= width) {
-                    continue;
-                }
-                const int row = rasterLine - sy;
-                const uint32_t at = t.tile * 128 + static_cast<uint32_t>(t.flipY ? 15 - row : row) * 8;
-                if (at + 8 > m_graphicsSize) {
-                    continue;
-                }
-                uint8_t pixels[16];
-                Unpack(&m_graphics[at], pixels);
-                Unpack(&m_graphics[at + 4], pixels + 8);
-                for (int k = 0; k < 16; k++) {
-                    const int px = sx + k;
-                    if (px < 0 || px >= width || claimed[px]) {
+                // The objects, the first entry in front: a pixel once one's stays its, shown unless the screen below has a
+                // high pen there
+                const int xShift = options.side - kFirstColumn;
+                uint8_t claimed[kMaxWidth] = {};
+                for (const ObjectTile &t : m_tiles) {
+                    if (options.hideObject && options.hideObject(t.entryTile, t.attributes)) {
                         continue;
                     }
-                    const uint8_t pen = pixels[t.flipX ? 15 - k : k];
-                    if (pen != 15) {
-                        claimed[px] = 1;
-                        if (options.objectEntries) {
-                            options.objectEntries[static_cast<size_t>(line) * width + px] = static_cast<uint16_t>(t.entry + 1);
+                    const int sy = t.y;
+                    if (rasterLine < sy || rasterLine >= sy + 16) {
+                        continue;
+                    }
+                    const int sx = t.x + xShift - (options.object ? options.object(t.entryTile, t.attributes, t.entry) : 0);
+                    if (sx <= -16 || sx >= width) {
+                        continue;
+                    }
+                    const int row = rasterLine - sy;
+                    const uint32_t at = t.tile * 128 + static_cast<uint32_t>(t.flipY ? 15 - row : row) * 8;
+                    if (at + 8 > m_graphicsSize) {
+                        continue;
+                    }
+                    uint8_t pixels[16];
+                    Unpack(&m_graphics[at], pixels);
+                    Unpack(&m_graphics[at + 4], pixels + 8);
+                    for (int k = 0; k < 16; k++) {
+                        const int px = sx + k;
+                        if (px < 0 || px >= width || claimed[px]) {
+                            continue;
                         }
-                        if (!high[px]) {
-                            pens[px] = static_cast<uint16_t>(t.colour + pen);
-                            if (options.markObjects) {
-                                drawn[px] = pens[px];
+                        const uint8_t pen = pixels[t.flipX ? 15 - k : k];
+                        if (pen != 15) {
+                            claimed[px] = 1;
+                            if (options.objectEntries) {
+                                options.objectEntries[static_cast<size_t>(line) * width + px] = static_cast<uint16_t>(t.entry + 1);
+                            }
+                            if (!high[px]) {
+                                pens[px] = static_cast<uint16_t>(t.colour + pen);
+                                if (options.markObjects) {
+                                    drawn[px] = pens[px];
+                                }
+                                if (hasCustom) {
+                                    objSlot[px] = static_cast<int16_t>(t.entry);
+                                }
                             }
                         }
                     }
                 }
             }
+            objsDrawn = true;
             continue;
         }
         const bool on = (options.layerMask & (1u << layer)) && (control & m_enable[layer - 1]) &&
@@ -433,12 +451,70 @@ void Raster::LineCps1(int line, const Layers &layers, const uint8_t *videoRam, c
             if (belowObjects) {
                 memset(high, 0, sizeof(high));
             }
+            uint16_t beforePens[kMaxWidth];
+            if (hasCustom && objsDrawn) {
+                memcpy(beforePens, pens, static_cast<size_t>(width) * sizeof(uint16_t));
+            }
             DrawScroll(static_cast<int>(layer) - 1, rasterLine, layers, videoRam, options, width, pens, priority, static_cast<uint8_t>(1u << n),
                        nullptr, belowObjects ? high : nullptr);
+            if (hasCustom && objsDrawn) {
+                for (int x = 0; x < width; x++) {
+                    if (pens[x] != beforePens[x]) {
+                        scrollAboveObj[x] = 1;
+                    }
+                }
+            }
         }
     }
     for (int x = 0; x < width; x++) {
         out[x] = m_colours[pens[x]];
+    }
+    if (hasCustom) {
+        for (size_t si = 0; si < options.customSpriteCount; si++) {
+            const CustomSprite &sp = options.customSprites[si];
+            if (!sp.pixels || sp.width <= 0 || sp.height <= 0 || sp.alphaMul == 0) {
+                continue;
+            }
+            if (line >= sp.clipBottomY) {
+                continue;
+            }
+            const int sy = line - sp.screenY;
+            if (sy < 0 || sy >= sp.height) {
+                continue;
+            }
+            const uint32_t *row = sp.pixels + static_cast<size_t>(sy) * static_cast<size_t>(sp.width);
+            const int baseX = sp.screenX + options.side;
+            for (int sx = 0; sx < sp.width; sx++) {
+                const int px = baseX + sx;
+                if (px < 0 || px >= width) {
+                    continue;
+                }
+                if (!sp.overlay) {
+                    if (scrollAboveObj[px] || objHigh[px] || objSlot[px] < sp.splitIndex) {
+                        continue;
+                    }
+                }
+                const uint32_t src = row[sp.flipX ? (sp.width - 1 - sx) : sx];
+                uint32_t a = src >> 24;
+                if (a == 0) {
+                    continue;
+                }
+                if (sp.alphaMul != 255) {
+                    a = (a * sp.alphaMul) / 255u;
+                    if (a == 0) continue;
+                }
+                if (a == 255) {
+                    out[px] = src & 0x00FFFFFFu;
+                } else {
+                    const uint32_t dst = out[px];
+                    const uint32_t inv = 255u - a;
+                    const uint32_t r = ((src & 0xFFu) * a + (dst & 0xFFu) * inv) / 255u;
+                    const uint32_t g = (((src >> 8) & 0xFFu) * a + ((dst >> 8) & 0xFFu) * inv) / 255u;
+                    const uint32_t b = (((src >> 16) & 0xFFu) * a + ((dst >> 16) & 0xFFu) * inv) / 255u;
+                    out[px] = r | (g << 8) | (b << 16);
+                }
+            }
+        }
     }
     if (options.markObjects) {
         // (an object's pixel; and a marked scroll screen's, told by its pen's page: page n is scroll screen n's)

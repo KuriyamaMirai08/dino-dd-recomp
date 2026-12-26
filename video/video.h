@@ -118,6 +118,11 @@ public:
     // puts there must follow from the game's state alone. NativeVideo has its own, to be set to the same.
     void (*paletteTaken)(native_video::PaletteUpload &upload) = nullptr;
 
+    // Local personal crossover extension: 32-bit RGBA custom sprites composited into CPS-1 scanlines with exact
+    // CPS-1 OBJ Z-depth split occlusion (slots < splitIndex stay in front) and Scroll-1/high-layer respect.
+    using CustomSprite = native_video::CustomSprite;
+    std::vector<CustomSprite> customSprites;
+
     // A wider picture, for a game's own sources (a widescreen feature). The board draws 384 of the 512
     // columns its raster counts; the scroll screens and the object list reach further, and `side` more
     // columns (kMaxSide at most) are drawn on each side of the board's own. With 64, the picture is the
@@ -173,6 +178,8 @@ public:
         o.panelObject = panelObject;
         o.markFront = markFront;
         o.frontLevel = frontLevel;
+        o.customSprites = customSprites.empty() ? nullptr : customSprites.data();
+        o.customSpriteCount = customSprites.size();
         return o;
     }
     // The picture --video check's picture drawn from the records is compared with: every one now (a CPS-2's or a
@@ -198,7 +205,7 @@ private:
     template <bool kWide> void RenderLineAs(int line, uint32_t *out);
     template <bool kWide> void DrawScroll(int which, int rasterLine, uint16_t *pens, uint8_t *priority, uint8_t mark, uint8_t *high = nullptr);
     void RenderLineCps1(int line, uint32_t *out);
-    void DrawObjectsCps1(int rasterLine, uint16_t *pens, const uint8_t *high, uint16_t *drawn = nullptr);
+    void DrawObjectsCps1(int rasterLine, uint16_t *pens, const uint8_t *high, uint16_t *drawn = nullptr, int16_t *objSlot = nullptr);
     template <bool kWide> void DrawObjects(int rasterLine, uint16_t *pens, uint8_t *priority, const uint32_t *masks, uint8_t *marks = nullptr);
 };
 

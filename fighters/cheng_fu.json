@@ -1,0 +1,226 @@
+{
+  "id": "cheng_fu",
+  "walk_speed_mul": 1.02,
+  "dmg_scale_pct": 100,
+  "throw_action_id": 110,
+  "portrait_bg": [
+    42,
+    28,
+    12,
+    255
+  ],
+  "portrait_border": [
+    255,
+    212,
+    86,
+    255
+  ],
+  "proj_fly_0": {
+    "action_id": 61,
+    "scale": 0.85
+  },
+  "proj_fly_1": {
+    "action_id": 61,
+    "scale": 1.0
+  },
+  "proj_hit": {
+    "action_id": 105,
+    "scale": 0.85
+  },
+  "voices": [
+    [
+      "t1",
+      57
+    ],
+    [
+      "t1",
+      58
+    ],
+    [
+      [
+        "t1",
+        59
+      ],
+      [
+        "t1",
+        60
+      ]
+    ],
+    [
+      "t1",
+      61
+    ],
+    [
+      "t1",
+      62
+    ],
+    [
+      "t1",
+      63
+    ],
+    [
+      "t1",
+      64
+    ],
+    [
+      "t1",
+      69
+    ],
+    [
+      "t2",
+      64
+    ],
+    [
+      "t1",
+      68
+    ],
+    [
+      "t1",
+      61
+    ],
+    [
+      "t1",
+      67
+    ],
+    [
+      "t1",
+      63
+    ],
+    null,
+    [
+      "t1",
+      68
+    ],
+    null,
+    null,
+    null,
+    null
+  ],
+  "base_specials": [
+    {
+      "short_name": "KOURYU",
+      "banner": "623+K KOURYUU KYAKU!",
+      "action_id": 84,
+      "icon_id": 2,
+      "template": "DP_RISING",
+      "motion": "623+K",
+      "cost_mp": 0,
+      "invuln_frames": 18,
+      "max_frame_ticks": 6,
+      "hit_frames": [
+        1,
+        3,
+        4
+      ],
+      "base_dmg": 12,
+      "reaction": 6,
+      "vel_x": 3.4,
+      "drag_x": 0.96,
+      "vel_h": 6.4,
+      "grav_h": 0.34,
+      "disp_end_age": 26
+    },
+    {
+      "short_name": "SUIKO",
+      "banner": "236+P SUIKO RETSUDA!",
+      "action_ids": [
+        88,
+        82
+      ],
+      "icon_id": 1,
+      "template": "DASH_RUSH",
+      "motion": "236+P",
+      "cost_mp": 0,
+      "min_frame_ticks": 2,
+      "max_frame_ticks": 3,
+      "hit_frames": [
+        2,
+        5,
+        8,
+        14,
+        16
+      ],
+      "base_dmg": 9,
+      "reaction": 6,
+      "reach_back": -54,
+      "vel_x": 4.6,
+      "drag_x": 0.97,
+      "vel_h": 3.6,
+      "grav_h": 0.3,
+      "launch_frame": 13,
+      "launch_voice_slot": 14,
+      "disp_end_age": 46
+    },
+    {
+      "short_name": "HISHOU",
+      "banner": "214+K HISHOU KYAKU!",
+      "action_ids": [
+        {
+          "action_id": 92,
+          "frame_slice": [
+            0,
+            2
+          ]
+        },
+        {
+          "action_id": 92,
+          "frame_slice": [
+            2,
+            4
+          ],
+          "repeat": 2
+        }
+      ],
+      "icon_id": 8,
+      "template": "SPIN_AIR",
+      "motion": "214+K",
+      "cost_mp": 0,
+      "air_ok": true,
+      "min_frame_ticks": 3,
+      "max_frame_ticks": 5,
+      "hit_frames": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "base_dmg": 10,
+      "reaction": 6,
+      "vel_x": 7.0,
+      "drag_x": 0.985,
+      "vel_h": 3.2,
+      "grav_h": 0.16,
+      "launch_frame": 0,
+      "disp_end_age": 28,
+      "hover_min_h": 14
+    },
+    {
+      "short_name": "RANBU",
+      "banner": "236+PP SUIKO RANBU!",
+      "action_id": 97,
+      "icon_id": 4,
+      "template": "CMD_GRAB",
+      "motion": "236+PP",
+      "cost_mp": 50,
+      "invuln_frames": 32,
+      "min_frame_ticks": 2,
+      "max_frame_ticks": 3,
+      "proj_style": 7,
+      "hit_frames": [
+        4,
+        8,
+        12,
+        16,
+        19
+      ],
+      "base_dmg": 14,
+      "reaction": 6,
+      "vel_x": 4.4,
+      "drag_x": 0.975,
+      "vel_h": 0.0,
+      "disp_end_age": 68,
+      "super_armor": true
+    }
+  ],
+  "dragon_specials": []
+}

@@ -352,6 +352,7 @@ struct Port {
     void RunCommand(size_t index);
     // (rapid fire: how long each player has held each button)
     uint32_t rapidHeld[cps2recomp::Machine::kMaxPlayers][16] = {};
+    bool stateLoadFailed = false; // (F14: headless --state-load mismatch returns non-zero instead of silent exit 0)
     void RapidFire();
     int coinFrames = 0;   // frames left of the menu's coin
     int start2Frames = 0; // ... and of its press of player 2's Start
@@ -573,11 +574,37 @@ struct Port {
     // when this one did.
     std::unique_ptr<Netplay> waitingHost;
     void HostFromMenu();
+    void HostWaitFromMenu(int players);
     void PumpHost();
     void MatchComing();
     void StopHosting();
     void BackToSolo(bool stillHosting);
+    enum class MenuOnlineMode { None, SoloHost, WaitHost, Join };
+    MenuOnlineMode menuOnline = MenuOnlineMode::None;
     bool hostedFromMenu = false;
+    std::string savedEepromPath;            // (restored when returning to solo after a menu-joined match)
+    std::string copiedRoomCode;             // (last room code auto-copied to clipboard)
+    uint64_t copiedCodeUntil = 0;           // (shows "copied" confirmation until this tick)
+    void CopyRoomCodeNow();
+    // In-game Join Room modal (room code, direct IP:port, clipboard paste, and live LAN discovery)
+    struct JoinDialog {
+        bool open = false;
+        std::string text;
+        std::string error;
+        std::vector<launcher::LanMatch> lanMatches;
+        int selectedLan = -1; // (-1: text input box; >= 0: discovered LAN match)
+        uint64_t openedTick = 0;
+        mutable SDL_FRect btnJoin{}, btnPaste{}, btnRoster{}, btnCancel{};
+        mutable std::vector<SDL_FRect> lanRects;
+    } joinDialog;
+    mutable SDL_FRect waitBtnCopy{}, waitBtnCancel{};
+    void OpenJoinDialog(const std::string &error = "");
+    void CloseJoinDialog();
+    bool JoinOnlineFromMenu(const std::string &target);
+    void DrawJoinDialog(uint32_t *pixels, int width, int height) const;
+    void DrawConnectingOverlay(uint32_t *pixels, int width, int height) const;
+    int JoinDialogClick(float x, float y) const;
+    int ConnectingOverlayClick(float x, float y) const;
     std::map<std::string, int> ownFeatures; // (as they were before the match's: put back by BackToSolo)
     std::string hostNote;                   // (why the hosting stopped, said for a few seconds: until hostNoteUntil)
     uint64_t hostNoteUntil = 0;

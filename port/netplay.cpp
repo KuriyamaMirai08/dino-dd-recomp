@@ -215,6 +215,10 @@ namespace {
             const uint32_t own = port.roms.differingSamples;
             h = crc32(h, reinterpret_cast<const Bytef *>(&own), sizeof(own));
         }
+        if (TheGame().compatHash) {
+            const uint32_t own = TheGame().compatHash();
+            h = crc32(h, reinterpret_cast<const Bytef *>(&own), sizeof(own));
+        }
         return static_cast<uint32_t>(h);
     }
 #ifndef GAME_ONLINE_WORDS
@@ -906,6 +910,9 @@ int Netplay::MatchPlayers() const {
 
 // The people at this machine in a match of four: --net-people, or the Online page's People at this machine
 int Netplay::PeopleHere() const {
+#ifdef __ANDROID__
+    if (std::strcmp(GAME_ID, "dino") == 0) return 1;
+#endif
     return std::clamp(settings.people ? settings.people : FeatureValue("online_people") + 1, 1, kMostSeats);
 }
 
@@ -924,6 +931,12 @@ void Netplay::SayWaiting() {
     waiting = needed <= 2 ? "Waiting for the other player"
               : wanted == 1 ? "Waiting for 1 more player"
                             : "Waiting for " + std::to_string(wanted) + " more players";
+    if (recomp::i18n::Current() == "zh-CN") {
+        waiting = recomp::Tr(waiting);
+        if (code.empty()) waiting += " (UDP " + std::to_string(settings.port) + ")";
+        else if (strict == 1) waiting += recomp::Tr(" (strict network: some players can't join)");
+        return;
+    }
     if (code.empty()) {
         waiting += " (UDP port " + std::to_string(settings.port) + ")";
     } else if (strict == 1) {
@@ -1138,7 +1151,23 @@ void Netplay::Hello() {
 }
 
 bool Netplay::Begin(Port &port, std::string &error) {
-    if (!socket.Open(settings.hosting ? settings.port : 0, error)) {
+    if (settings.hosting) {
+        if (!socket.Open(settings.port, error)) {
+            if (settings.port == kDefaultPort) {
+                std::string fallbackErr;
+                if (socket.Open(0, fallbackErr)) {
+                    fprintf(stderr, "online: default UDP port %d unavailable (%s); using free UDP port %d\n",
+                            settings.port, error.c_str(), socket.LocalPort());
+                    settings.port = socket.LocalPort();
+                    error.clear();
+                } else {
+                    return false;
+                }
+            } else {
+                return false;
+            }
+        }
+    } else if (!socket.Open(0, error)) {
         return false;
     }
     local = settings.hosting ? 0 : 1; // (joining: which, the host says as the match begins)
@@ -1174,7 +1203,7 @@ bool Netplay::Begin(Port &port, std::string &error) {
                 return false;
             }
             intro = Intro::Stun;
-            waiting = "Joining match " + Spaced(joinCode);
+            waiting = recomp::i18n::TrFormat("Joining match {}", {Spaced(joinCode)});
         } else {
             std::string host;
             int hostPort = settings.port;
@@ -1602,6 +1631,7 @@ bool Netplay::Introduce(uint64_t now, std::string &error) {
                 intro = Intro::Polling;
             } else {
                 fprintf(stderr, "online: no code: the online service did not answer (%d)\n", answer.status);
+                if (recomp::i18n::Current() == "zh-CN") waiting = recomp::Tr("Room service unavailable");
                 intro = Intro::Off; // (the host's address still works)
             }
             return true;
@@ -1629,7 +1659,7 @@ bool Netplay::Introduce(uint64_t now, std::string &error) {
             intro = Intro::Done;
             return true;
         }
-        error = answer.status == 404   ? "There's no match with the code " + Spaced(joinCode) + " (codes last 30 minutes)."
+        error = answer.status == 404   ? recomp::i18n::TrFormat("There's no match with the code {} (codes last 30 minutes).", {Spaced(joinCode)})
                 : answer.status == 409 ? JsonText(answer.body, "error")
                                        : "Couldn't reach the online service (is this machine on the internet?).";
         return false;
@@ -1812,6 +1842,10 @@ int Netplay::Waiting(Port &port, std::string &error) {
                     why = "The two copies of the game are different builds: use the same release on both.";
                 } else if (!in.ok) {
                     continue;
+#ifdef __ANDROID__
+                } else if (std::strcmp(GAME_ID, "dino") == 0 && theirPeople != 1) {
+                    why = "Dino mobile rooms allow one player per device.";
+#endif
                 } else if (!link && theirTicket &&
                            std::any_of(links.begin(), links.end(), [&](const Link &l) { return l.ticket == theirTicket; })) {
                     // (one who came already, by another of their addresses: their LAN's, the internet's, the relay's. Until
@@ -2057,7 +2091,14 @@ int Netplay::Waiting(Port &port, std::string &error) {
         if (settings.watching && std::none_of(candidates.begin(), candidates.end(), [&](const NetAddress &a) { return a == from; })) continue;
         Reader in(packet, static_cast<size_t>(got));
         if (packet[4] == kRefuse) {
-            error = in.Text();
+            const std::string why = in.Text();
+            // Once the host has already welcomed us, a late/alternate-path Hello from one of our other NAT/relay
+            // addresses can provoke a spurious "full / already joined" refusal from an unpatched host. Ignore it.
+            if (welcomed && (why == "Someone has joined that match already." || why == "That match is full.")) {
+                fprintf(stderr, "online: ignored late full-room refusal after welcome (%s)\n", WayOf(from));
+                continue;
+            }
+            error = why;
             return -1;
         }
         // (a welcome again is another copy of the first, by another way: not where the host's packets now come from)
@@ -2611,6 +2652,10 @@ void Netplay::Take(Link &link, const uint8_t *data, size_t size) {
     case kRefuse: {
         // (a desync, said by the machine that found it)
         const std::string why = in.Text();
+        if (!settings.hosting && (why == "Someone has joined that match already." || why == "That match is full.")) {
+            fprintf(stderr, "online: ignored spurious post-start full-room refusal\n");
+            return;
+        }
         End(why, true, &link);
         return;
     }
@@ -2806,6 +2851,23 @@ bool Netplay::Ready(uint64_t frame) {
                 continue;
             }
             if (settings.hosting && packet[4] == kHello) {
+                // Ignore a late/alternate-path Hello from a peer already in this match (e.g. LAN finished handshake
+                // while an in-flight STUN/TURN Hello arrived slightly later after the host transitioned into Ready()).
+                Reader in(packet, static_cast<size_t>(got));
+                (void)in.U16();
+                (void)in.Text();
+                (void)in.U32();
+                (void)in.Text();
+                (void)in.Text();
+                (void)in.U8();
+                const uint32_t theirTicket = in.U32();
+                if (in.ok && theirTicket &&
+                    std::any_of(links.begin(), links.end(), [&](const Link &l) { return l.ticket == theirTicket; })) {
+                    Belongs(from, theirTicket);
+                    fprintf(stderr, "online: ignored late alternate-path hello for ticket %u (heard %s)\n",
+                            theirTicket, WayOf(from));
+                    continue;
+                }
                 // (someone else, now the match is on)
                 Writer refuse(kRefuse);
                 refuse.Text(machines > 2 ? "That match is full." : "Someone has joined that match already.");

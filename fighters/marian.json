@@ -1,0 +1,266 @@
+{
+  "id": "marian",
+  "walk_speed_mul": 1.08,
+  "dmg_scale_pct": 96,
+  "throw_action_id": 112,
+  "grab_hold_from_lp_close": true,
+  "portrait_bg": [
+    44,
+    16,
+    48,
+    255
+  ],
+  "portrait_border": [
+    255,
+    136,
+    214,
+    255
+  ],
+  "proj_fly_0": {
+    "action_id": 105,
+    "scale": 0.8
+  },
+  "proj_fly_1": {
+    "action_id": 105,
+    "scale": 0.9
+  },
+  "proj_hit": {
+    "action_id": 105,
+    "scale": 0.85
+  },
+  "voices": [
+    [
+      "t2",
+      17
+    ],
+    [
+      "t2",
+      18
+    ],
+    [
+      "t2",
+      19
+    ],
+    [
+      "t2",
+      20
+    ],
+    [
+      "t2",
+      21
+    ],
+    [
+      "t2",
+      22
+    ],
+    [
+      "t2",
+      23
+    ],
+    [
+      "t2",
+      28
+    ],
+    [
+      "t2",
+      75
+    ],
+    [
+      "t2",
+      27
+    ],
+    [
+      "t2",
+      26
+    ],
+    [
+      "t2",
+      23
+    ],
+    [
+      "t2",
+      25
+    ],
+    [
+      "t2",
+      27
+    ],
+    [
+      "t2",
+      26
+    ],
+    null,
+    null,
+    null,
+    null
+  ],
+  "base_specials": [
+    {
+      "short_name": "MOON",
+      "banner": "236+K MOON DRIVE!",
+      "action_id": 38,
+      "icon_id": 1,
+      "template": "DASH_RUSH",
+      "motion": "236+K",
+      "cost_mp": 0,
+      "hit_frames": [
+        2,
+        5,
+        8,
+        10
+      ],
+      "base_dmg": 9,
+      "reaction": 6,
+      "vel_x": 6.2,
+      "drag_x": 0.972,
+      "vel_h": 1.6,
+      "grav_h": 0.18,
+      "disp_end_age": 34
+    },
+    {
+      "short_name": "AXEL",
+      "banner": "623+K AXEL BREAKER!",
+      "action_id": 84,
+      "icon_id": 2,
+      "template": "DP_RISING",
+      "motion": "623+K",
+      "cost_mp": 0,
+      "invuln_frames": 18,
+      "hit_frames": [
+        2,
+        5,
+        8
+      ],
+      "base_dmg": 12,
+      "reaction": 6,
+      "vel_x": 4.2,
+      "drag_x": 0.96,
+      "vel_h": 6.2,
+      "grav_h": 0.32,
+      "disp_end_age": 28
+    },
+    {
+      "short_name": "RAINBW",
+      "banner": "214+K RAINBOW SPIN!",
+      "action_id": 97,
+      "repeat_cycles": 3,
+      "icon_id": 3,
+      "template": "SPIN_AIR",
+      "motion": "214+K",
+      "cost_mp": 0,
+      "air_ok": true,
+      "min_frame_ticks": 2,
+      "max_frame_ticks": 3,
+      "hit_frames": [
+        1,
+        4,
+        7,
+        10
+      ],
+      "base_dmg": 9,
+      "reaction": 4,
+      "vel_x": 6.0,
+      "drag_x": 0.985,
+      "vel_h": 2.6,
+      "grav_h": 0.14,
+      "disp_end_age": 26,
+      "hover_min_h": 12
+    },
+    {
+      "short_name": "METEOR",
+      "banner": "63214+P METEOR STRIKE!",
+      "action_ids": [
+        {
+          "action_id": 93,
+          "frame_slice": [
+            0,
+            4
+          ]
+        },
+        {
+          "action_id": 97,
+          "repeat": 2
+        },
+        {
+          "action_id": 93,
+          "frame_slice": [
+            4,
+            6
+          ]
+        },
+        {
+          "action_id": 96
+        }
+      ],
+      "icon_id": 8,
+      "template": "CMD_GRAB",
+      "motion": "63214+P",
+      "cost_mp": 0,
+      "min_frame_ticks": 2,
+      "max_frame_ticks": 3,
+      "hit_frames": [
+        2,
+        12
+      ],
+      "base_dmg": 44,
+      "reaction": 6,
+      "vel_x": 4.6,
+      "drag_x": 0.95,
+      "vel_h": 3.8,
+      "grav_h": 0.22,
+      "disp_end_age": 32
+    },
+    {
+      "short_name": "S-MOON",
+      "banner": "236+KK MOON DRIVE S!",
+      "action_id": 91,
+      "icon_id": 4,
+      "template": "DASH_RUSH",
+      "motion": "236+KK",
+      "cost_mp": 50,
+      "invuln_frames": 26,
+      "max_frame_ticks": 5,
+      "hit_frames": [
+        2,
+        5,
+        8,
+        11,
+        14
+      ],
+      "base_dmg": 17,
+      "reaction": 6,
+      "vel_x": 7.0,
+      "drag_x": 0.982,
+      "vel_h": 1.6,
+      "grav_h": 0.18,
+      "disp_end_age": 48,
+      "super_armor": true
+    },
+    {
+      "short_name": "BLSTR",
+      "banner": "623+KK AXEL BLASTER!",
+      "action_id": 82,
+      "icon_id": 7,
+      "template": "DP_RISING",
+      "motion": "623+KK",
+      "cost_mp": 50,
+      "invuln_frames": 28,
+      "max_frame_ticks": 5,
+      "hit_frames": [
+        2,
+        5,
+        8,
+        11
+      ],
+      "base_dmg": 20,
+      "reaction": 6,
+      "vel_x": 4.8,
+      "drag_x": 0.965,
+      "vel_h": 6.8,
+      "grav_h": 0.3,
+      "disp_end_age": 38,
+      "super_armor": true
+    }
+  ],
+  "dragon_specials": []
+}

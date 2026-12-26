@@ -24,7 +24,7 @@ class TouchControls {
 public:
     TouchControls();
     // The window's size in its pixels, and where the picture is in it
-    void Layout(int width, int height, const SDL_FRect &picture);
+    void Layout(int width, int height, const SDL_FRect &picture, bool roster = false);
     // An event of the window's: a finger's is the controls' (true); a gamepad's or a key's hides them
     bool Event(const SDL_Event &event);
     bool Shown() const {
@@ -65,7 +65,7 @@ private:
 
     bool m_shown = false, m_changed = true, m_menuPressed = false, m_zoomPressed = false;
     bool m_idle = false;    // (shown, but no finger for a while: not drawn)
-    bool m_chat = false;
+    bool m_chat = false, m_roster = false;
     uint64_t m_touched = 0; // (when a finger was last on the screen, SDL_GetTicks)
     int m_width = 0, m_height = 0;
     SDL_FRect m_picture{};

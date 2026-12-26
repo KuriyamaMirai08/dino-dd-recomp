@@ -16,6 +16,7 @@ namespace port {
 
 // The buttons and the directions (machine.h: kPunch1 to kKick3, kRight to kUp) a frame is run again for
 inline constexpr uint16_t kEarlyButtons = 0x3f0, kEarlyDirections = 0xf;
+inline constexpr uint16_t kEarlyButtonsWithJimmy = 0xe3f0; // adds bit 13 (G), bit 14 (H) & bit 15 (Ctrl crouch) when jimmy_dd is active
 
 // A player's controls for a frame run early with `read` (the frame before it with `before`), now that `held` is held:
 // `read` itself where there is nothing to run it again for. A button the frame had that is let go again is a tap, which the
@@ -24,6 +25,12 @@ inline constexpr uint16_t EarlyAmended(uint16_t before, uint16_t read, uint16_t 
     const uint16_t had = static_cast<uint16_t>((before ^ read) & kEarlyButtons);
     const uint16_t since = static_cast<uint16_t>((read ^ held) & (kEarlyButtons | kEarlyDirections));
     return (had || (since & kEarlyButtons)) && !(had & since) ? static_cast<uint16_t>(read ^ since) : read;
+}
+
+inline constexpr uint16_t EarlyAmendedJimmy(uint16_t before, uint16_t read, uint16_t held) {
+    const uint16_t had = static_cast<uint16_t>((before ^ read) & kEarlyButtonsWithJimmy);
+    const uint16_t since = static_cast<uint16_t>((read ^ held) & (kEarlyButtonsWithJimmy | kEarlyDirections));
+    return (had || (since & kEarlyButtonsWithJimmy)) && !(had & since) ? static_cast<uint16_t>(read ^ since) : read;
 }
 
 // ... every player's, 16 bits each (frontend_sdl.cpp, controlsHeld)

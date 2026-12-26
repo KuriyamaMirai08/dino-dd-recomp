@@ -1,0 +1,298 @@
+{
+  "id": "amon",
+  "walk_speed_mul": 1.12,
+  "dmg_scale_pct": 96,
+  "throw_action_id": 110,
+  "portrait_bg": [
+    22,
+    16,
+    46,
+    255
+  ],
+  "portrait_border": [
+    168,
+    126,
+    255,
+    255
+  ],
+  "proj_fly_0": {
+    "action_id": 31,
+    "scale": 0.9
+  },
+  "proj_fly_1": {
+    "action_id": 45,
+    "scale": 0.72,
+    "anchor_bottom": true
+  },
+  "proj_fly_2": {
+    "action_id": 62,
+    "scale": 0.9,
+    "anchor_bottom": true,
+    "loop": true
+  },
+  "proj_fly_3": {
+    "action_ids": [
+      {
+        "action_id": 63,
+        "frame_slice": [0, 1]
+      },
+      {
+        "action_id": 64,
+        "frame_slice": [0, 1]
+      },
+      {
+        "action_id": 65,
+        "frame_slice": [0, 1]
+      },
+      {
+        "action_id": 66,
+        "frame_slice": [0, 1]
+      },
+      {
+        "action_id": 67,
+        "frame_slice": [0, 1]
+      },
+      {
+        "action_id": 68,
+        "frame_slice": [0, 1]
+      },
+      {
+        "action_id": 69,
+        "frame_slice": [0, 1]
+      },
+      {
+        "action_id": 70,
+        "frame_slice": [0, 1]
+      },
+      {
+        "action_id": 71,
+        "frame_slice": [0, 1]
+      }
+    ],
+    "scale": 0.72,
+    "flip_right": false,
+    "min_frame_ticks": 3,
+    "max_frame_ticks": 3,
+    "loop": false
+  },
+  "proj_hit": {
+    "action_id": 41,
+    "scale": 0.85
+  },
+  "voices": [
+    [
+      "t1",
+      14
+    ],
+    [
+      "t1",
+      15
+    ],
+    [
+      [
+        "t1",
+        16
+      ],
+      [
+        "t1",
+        17
+      ]
+    ],
+    [
+      "t1",
+      18
+    ],
+    [
+      "t1",
+      19
+    ],
+    [
+      "t1",
+      20
+    ],
+    [
+      "t1",
+      20
+    ],
+    [
+      "t1",
+      27
+    ],
+    [
+      "t2",
+      58
+    ],
+    [
+      "t1",
+      25
+    ],
+    [
+      "t1",
+      26
+    ],
+    [
+      [
+        "t1",
+        23
+      ],
+      [
+        "t1",
+        24
+      ]
+    ],
+    [
+      "t1",
+      21
+    ],
+    [
+      "t1",
+      22
+    ],
+    [
+      "t2",
+      93
+    ],
+    null,
+    null,
+    null,
+    null
+  ],
+  "base_specials": [
+    {
+      "short_name": "SHIHOU",
+      "banner": "236+P SHIHOU KEN!",
+      "action_id": 38,
+      "icon_id": 1,
+      "template": "DASH_RUSH",
+      "motion": "236+P",
+      "cost_mp": 0,
+      "hit_frames": [
+        2,
+        4,
+        6
+      ],
+      "base_dmg": 12,
+      "reaction": 6,
+      "vel_x": 7.4,
+      "drag_x": 0.965,
+      "disp_end_age": 24
+    },
+    {
+      "short_name": "YOUSOU",
+      "banner": "214+P YOUSOU KEN!",
+      "action_id": 88,
+      "icon_id": 0,
+      "template": "PROJECTILE",
+      "motion": "214+P",
+      "cost_mp": 0,
+      "air_ok": true,
+      "proj_slot": 0,
+      "proj_style": 5,
+      "proj_fire_frame": 3,
+      "proj_speed": 6.2,
+      "proj_spawn_x": 24,
+      "proj_spawn_h": 46,
+      "proj_diag_vy": 26,
+      "vel_x": -1.0,
+      "vel_h": 3.8,
+      "grav_h": 0.24,
+      "base_dmg": 14,
+      "reaction": 4
+    },
+    {
+      "short_name": "BAKUEN",
+      "banner": "623+P REKKA BAKUEN HEKI!",
+      "action_id": 92,
+      "icon_id": 5,
+      "template": "PROJECTILE",
+      "motion": "623+P",
+      "cost_mp": 0,
+      "max_frame_ticks": 3,
+      "proj_slot": 2,
+      "proj_style": 4,
+      "proj_fire_frame": 5,
+      "proj_speed": 0.0,
+      "proj_spawn_x": 52,
+      "proj_spawn_h": 0,
+      "base_dmg": 14,
+      "reaction": 6
+    },
+    {
+      "short_name": "SWARP",
+      "banner": "22+P SHIHOU WARP!",
+      "action_id": 96,
+      "frame_slice": [
+        0,
+        8
+      ],
+      "icon_id": 2,
+      "template": "TELEPORT",
+      "motion": "22+P",
+      "cost_mp": 0,
+      "invuln_frames": 22,
+      "base_dmg": 32,
+      "reaction": 4
+    },
+    {
+      "short_name": "RAIKOU",
+      "banner": "236+PP RAIKOUJIN!",
+      "action_id": 95,
+      "icon_id": 9,
+      "template": "GROUND_SLAM",
+      "motion": "236+PP",
+      "cost_mp": 50,
+      "invuln_frames": 32,
+      "min_frame_ticks": 1,
+      "max_frame_ticks": 2,
+      "proj_slot": 5,
+      "proj_style": 2,
+      "proj_fire_frame": 4,
+      "proj_speed": 0.0,
+      "proj_spawn_x": 0,
+      "proj_spawn_h": 0,
+      "hit_frames": [
+        6,
+        14,
+        22,
+        30
+      ],
+      "base_dmg": 16,
+      "reaction": 6,
+      "reach_back": -72,
+      "reach_fwd": 82,
+      "h_min": 0,
+      "h_max": 145,
+      "z_half": 36,
+      "super_armor": true
+    },
+    {
+      "short_name": "ONMYOU",
+      "banner": "214+PP ONMYOU BAKUEN!",
+      "action_ids": [
+        {
+          "action_id": 103
+        },
+        {
+          "action_id": 43,
+          "frame_slice": [0, 17]
+        }
+      ],
+      "icon_id": 7,
+      "template": "TELEPORT",
+      "motion": "214+PP",
+      "cost_mp": 50,
+      "air_ok": true,
+      "invuln_frames": 60,
+      "min_frame_ticks": 2,
+      "max_frame_ticks": 3,
+      "proj_slot": 6,
+      "proj_style": 3,
+      "proj_fire_frame": 20,
+      "proj_speed": 0.0,
+      "base_dmg": 28,
+      "reaction": 6,
+      "super_armor": true
+    }
+  ],
+  "dragon_specials": []
+}

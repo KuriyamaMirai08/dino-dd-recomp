@@ -251,6 +251,13 @@ The launcher uses [Gowun Dodum](https://github.com/yangheeryu/Gowun-Dodum), copy
 The in-game menu uses the Hangul syllables from [Galmuri7](https://github.com/quiple/galmuri), copyright 2019–2025 Lee Minseo.
 Both fonts use the SIL Open Font License 1.1. See `recomp-common/launcher/GowunDodum-OFL.txt` and `recomp-common/Galmuri-OFL.txt`.
 
+### Simplified Chinese font
+
+The in-game menu's Simplified Chinese bitmap table (`recomp-common/cjk_zh.inc`) is generated from
+[Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font) (12px Monospaced `zh_Hans`, v2026.11.10, combining
+Ark Pixel, Cubic 11, and Galmuri), copyright 2022 TakWolf, licensed under the SIL Open Font License 1.1.
+See `recomp-common/FusionPixel-OFL.txt`.
+
 ### CPS+ 2.0 soundtrack packs (BSD-3-Clause)
 
 `third_party/cpsplus2.h` and `third_party/cpsplus2_audio.h` provide CPS+ soundtrack playback.

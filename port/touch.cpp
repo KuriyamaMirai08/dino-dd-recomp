@@ -10,6 +10,7 @@
 #include "../machine/machine.h"
 #include "../recomp-common/menu.h"
 #include "../recomp-common/text.h"
+#include "../recomp-common/i18n.h"
 
 #include <algorithm>
 #include <cctype>
@@ -119,10 +120,17 @@ TouchControls::TouchControls() {
     }
 }
 
-void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
-    if (width == m_width && height == m_height && picture.x == m_picture.x && picture.w == m_picture.w) {
+void TouchControls::Layout(int width, int height, const SDL_FRect &picture, bool roster) {
+    if (roster == m_roster && width == m_width && height == m_height && picture.x == m_picture.x && picture.w == m_picture.w) {
         return;
     }
+    // A new panel invalidates finger indices, including the online CHAT button.
+    m_fingers.clear();
+    m_lingering.clear();
+    m_stick = m_read = m_stickBefore = 0;
+    m_stickHeld = 0;
+    m_menuPressed = m_zoomPressed = false;
+    m_roster = roster;
     m_width = width;
     m_height = height;
     m_picture = picture;
@@ -138,7 +146,21 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
     const float button = std::min(side * 0.14f, h * 0.085f);
     const float across = w - side * 0.5f, gap = button * 2.35f;
     static const char *kSix[] = {"LP", "MP", "HP", "LK", "MK", "HK"};
-    const int count = m_names.empty() ? kButtons : static_cast<int>(m_names.size());
+    // The local player always supplies input zero. Netplay maps it to the assigned seat.
+    if (roster) {
+        const auto key = [&](float col, int row, uint16_t bits, const char *label) {
+            m_controls.push_back({across + col * gap, h * 0.62f + row * gap, button, bits, label});
+        };
+        key(-0.5f, -1, 1u << 13, "NEXT");
+        key( 0.5f, -1, 1u << 14, "CAST");
+        key(-1, 0, kKick1,  "C");
+        key( 0, 0, kKick2,  "D");
+        key( 1, 0, 1u << 15, "DUCK");
+        key(-1, 1, kPunch1, "A");
+        key( 0, 1, kPunch3, "B");
+        key( 1, 1, kPunch2, "JUMP");
+    }
+    const int count = roster ? 0 : (m_names.empty() ? kButtons : static_cast<int>(m_names.size()));
     for (int i = 0; i < count; i++) {
         if (!m_names.empty() && m_names[static_cast<size_t>(i)].empty()) {
             continue; // (a place on the panel the game leaves empty)
@@ -155,7 +177,7 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
         }
         m_controls.push_back({x, y, button, static_cast<uint16_t>(1 << (kFirstButton + i)), m_names.empty() ? kSix[i] : m_names[static_cast<size_t>(i)]});
     }
-    if (m_names.empty()) {
+    if (!roster && m_names.empty()) {
         // (a fighting game's: the three punches and the three kicks at once, in a row above the punches, sloped as theirs)
         const float y = h * 0.56f - gap;
         m_controls.push_back({across - gap * 0.5f, y - button * 0.175f, button, kPunches, "3P"});
@@ -172,6 +194,15 @@ void TouchControls::Layout(int width, int height, const SDL_FRect &picture) {
     }
     m_controls.push_back({w - side * 0.75f, top, small, kCoin, "COIN"});
     m_controls.push_back({w - side * 0.25f, top, small, kStart, "START"});
+    if (recomp::i18n::Current() == "zh-CN") {
+        for (auto &key : m_controls) {
+            if (roster && key.bits == kPunch1) key.label = recomp::Tr("Weak attack");
+            else if (roster && key.bits == kPunch3) key.label = recomp::Tr("Medium attack");
+            else if (roster && key.bits == kKick1) key.label = recomp::Tr("Strong attack");
+            else if (roster && key.bits == kKick2) key.label = recomp::Tr("Heavy attack");
+            else key.label = recomp::Tr(key.label);
+        }
+    }
     Changed();
 }
 
@@ -220,13 +251,13 @@ bool TouchControls::Event(const SDL_Event &event) {
     if (event.type == SDL_EVENT_FINGER_UP || event.type == SDL_EVENT_FINGER_CANCELED) {
         if (auto it = m_fingers.find(finger); it != m_fingers.end()) {
             if (it->second.control < 0) {
-                if (it->second.reads < kLeast && m_stick) {
+                if (event.type == SDL_EVENT_FINGER_UP && it->second.reads < kLeast && m_stick) {
                     m_lingering.push_back({m_stick, kLeast - it->second.reads});
                 }
                 m_stick = 0;
                 m_knobX = m_stickX;
                 m_knobY = m_stickY;
-            } else if (it->second.reads < kLeast) {
+            } else if (event.type == SDL_EVENT_FINGER_UP && it->second.reads < kLeast) {
                 m_lingering.push_back({m_controls[static_cast<size_t>(it->second.control)].bits, kLeast - it->second.reads});
             }
             m_fingers.erase(it);
@@ -366,6 +397,17 @@ void TouchControls::Draw() {
         const int r = colour ? colour[0] : 200, g = colour ? colour[1] : 200, b = colour ? colour[2] : 200;
         p.Disc(c.x * by, c.y * by, c.radius * by, 0, r, g, b, down[i] ? 0.65f : 0.25f);
         p.Disc(c.x * by, c.y * by, c.radius * by, 1.5f * dot, r, g, b, 0.7f);
+        // Chinese uses the menu's 14-pixel bitmap font. Draw at integer pixel steps
+        // so that thin strokes survive the half-resolution overlay.
+        if (!c.label.empty() && static_cast<unsigned char>(c.label.front()) >= 128) {
+            const float size = 2.f * std::max(1.f, std::floor(c.radius * by / 18.f));
+            const float w = recomp::text::TextWidth(c.label.c_str(), size);
+            const recomp::text::Canvas canvas{m_pixels.data(), m_pictureWidth, m_pictureHeight};
+            const float x = std::round(c.x * by - w * .5f), y = std::round(c.y * by - 3.5f * size);
+            canvas.Chars(x + 1, y + 1, size, c.label.c_str(), c.label.size(), {8, 14, 20, 220});
+            canvas.Chars(x, y, size, c.label.c_str(), c.label.size(), {255, 255, 255, 255});
+            continue;
+        }
         // (a long label smaller, to fit)
         const float size = c.label.size() > 3 ? std::max(1.0f, std::floor(c.radius * by * 1.6f / (c.label.size() * recomp::text::kCharWidth))) : dot;
         p.Text(c.x * by, c.y * by, std::min(size, dot), c.label, 0.85f);

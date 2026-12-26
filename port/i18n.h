@@ -11,11 +11,13 @@
 #include "i18n_es.h"
 #include "i18n_ko.h"
 #include "i18n_pt_br.h"
+#include "i18n_zh_cn.h"
 
 namespace port {
 
 inline void AddTranslations() {
     static const bool added = [] {
+        recomp::i18n::Add("zh-CN", kChinese);
         recomp::i18n::Add("pt-BR", kPortuguese);
         recomp::i18n::Add("ko", kKorean);
         recomp::i18n::Add("es", kSpanish);

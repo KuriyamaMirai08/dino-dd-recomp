@@ -61,25 +61,70 @@ struct Type {
             canvas.Chars(std::round(x), std::round(y), dot, s.c_str(), s.size(), c);
         }
     }
-    // Lines of at most `width`, broken at spaces
+    // Lines of at most `width`, broken at spaces and CJK character boundaries (keeping closing punctuation attached)
     std::vector<std::string> Wrap(const std::string &s, float dot, float width) const {
+        auto isClosingPunct = [](uint32_t cp) {
+            return cp == 0xFF0C || cp == 0x3002 || cp == 0x3001 || cp == 0xFF1A || cp == 0xFF1B || cp == 0xFF01 ||
+                   cp == 0xFF1F || cp == 0xFF09 || cp == 0x300B || cp == 0x3011 || cp == 0x300D || cp == 0x300F ||
+                   cp == 0x201D || cp == 0x2019;
+        };
         std::vector<std::string> lines;
         std::string line;
         size_t at = 0;
-        while (at < s.size()) {
-            size_t end = s.find(' ', at);
-            if (end == std::string::npos) {
-                end = s.size();
+        const size_t len = s.size();
+        while (at < len) {
+            if (s[at] == ' ') {
+                if (!line.empty()) {
+                    const std::string withSpace = line + " ";
+                    if (Width(withSpace, dot) <= width) {
+                        line = withSpace;
+                    }
+                }
+                while (at < len && s[at] == ' ') {
+                    at++;
+                }
+                continue;
             }
-            const std::string word = s.substr(at, end - at);
-            const std::string longer = line.empty() ? word : line + " " + word;
-            if (!line.empty() && Width(longer, dot) > width) {
-                lines.push_back(line);
-                line = word;
+            size_t bytes = 0;
+            const uint32_t cp = text::Decode(s.data() + at, len - at, bytes);
+            std::string tok;
+            if (text::IsWideGlyph(cp)) {
+                tok.assign(s.data() + at, bytes);
+                at += bytes;
+                // Keep immediately following CJK closing punctuation attached to this character
+                while (at < len) {
+                    size_t nb = 0;
+                    const uint32_t ncp = text::Decode(s.data() + at, len - at, nb);
+                    if (!isClosingPunct(ncp)) {
+                        break;
+                    }
+                    tok.append(s.data() + at, nb);
+                    at += nb;
+                }
             } else {
-                line = longer;
+                const size_t start = at;
+                while (at < len && s[at] != ' ') {
+                    size_t nb = 0;
+                    const uint32_t ncp = text::Decode(s.data() + at, len - at, nb);
+                    if (text::IsWideGlyph(ncp)) {
+                        break;
+                    }
+                    at += nb;
+                }
+                tok = s.substr(start, at - start);
             }
-            at = end + 1;
+            if (!line.empty() && Width(line + tok, dot) > width) {
+                while (!line.empty() && line.back() == ' ') {
+                    line.pop_back();
+                }
+                lines.push_back(line);
+                line = tok;
+            } else {
+                line += tok;
+            }
+        }
+        while (!line.empty() && line.back() == ' ') {
+            line.pop_back();
         }
         if (!line.empty()) {
             lines.push_back(line);

@@ -54,6 +54,7 @@ void Video::Reset() {
     memset(m_objects, 0, sizeof(m_objects));
     m_priorityControl = 0;
     m_lastObject = -4;
+    customSprites.clear();
 }
 
 // The palette in video RAM is up to six pages of 512 colours (objects, scroll 1-3, two for stars);
@@ -318,11 +319,12 @@ void Video::LatchObjectsCps1(int register_, const uint8_t *kept) {
 // A CPS-1's objects on a raster line: entries of x, y, tile and attributes (colour, flips, a block of up to 16 x 16
 // tiles whose numbers go on within their row of sixteen), the first entry in front. Each is drawn in front of the
 // layers below it but where `high` is set (the high pens of the scroll screen just below the objects).
-void Video::DrawObjectsCps1(int rasterLine, uint16_t *pens, const uint8_t *high, uint16_t *drawn) {
+void Video::DrawObjectsCps1(int rasterLine, uint16_t *pens, const uint8_t *high, uint16_t *drawn, int16_t *objSlot) {
     const int width = Width();
     uint8_t claimed[kMaxWidth] = {};
     const bool more = MoreObjectTiles(m_src.board);
     for (int i = 0; i <= m_lastObject; i += 4) {
+        const int16_t slot = static_cast<int16_t>(i / 4);
         const int x = m_objects[i], y = m_objects[i + 1];
         const uint16_t attr = m_objects[i + 3];
         const uint32_t code = more ? MoreObjectTile(m_objects[i + 2], m_objects[i + 1], attr) : m_objects[i + 2];
@@ -377,6 +379,9 @@ void Video::DrawObjectsCps1(int rasterLine, uint16_t *pens, const uint8_t *high,
                             if (drawn) {
                                 drawn[px] = pens[px];
                             }
+                            if (objSlot) {
+                                objSlot[px] = slot;
+                            }
                         }
                     }
                 }
@@ -402,6 +407,18 @@ void Video::RenderLineCps1(int line, uint32_t *out) {
     if (markObjects) {
         memset(drawn, 0xFF, sizeof(drawn));
     }
+    const bool hasCustom = !customSprites.empty();
+    int16_t objSlot[kMaxWidth];
+    uint8_t objHigh[kMaxWidth];
+    uint8_t scrollAboveObj[kMaxWidth];
+    bool objsDrawn = false;
+    if (hasCustom) {
+        for (int x = 0; x < width; x++) {
+            objSlot[x] = 10000;
+        }
+        memset(objHigh, 0, static_cast<size_t>(width));
+        memset(scrollAboveObj, 0, static_cast<size_t>(width));
+    }
     const Board &board = m_src.board;
     const uint16_t control = m_src.cpsB[board.layerControl / 2];
     const uint16_t videoControl = m_src.cpsA[kVideoControl];
@@ -410,8 +427,12 @@ void Video::RenderLineCps1(int line, uint32_t *out) {
         const unsigned layer = order[n];
         if (layer == 0) {
             if (layerMask & 1) {
-                DrawObjectsCps1(rasterLine, pens, high, markObjects ? drawn : nullptr);
+                if (hasCustom) {
+                    memcpy(objHigh, high, static_cast<size_t>(width));
+                }
+                DrawObjectsCps1(rasterLine, pens, high, markObjects ? drawn : nullptr, hasCustom ? objSlot : nullptr);
             }
+            objsDrawn = true;
             continue;
         }
         const bool on = (layerMask & (1u << layer)) && (control & board.enable[layer - 1]) &&
@@ -421,15 +442,73 @@ void Video::RenderLineCps1(int line, uint32_t *out) {
             if (belowObjects) {
                 memset(high, 0, sizeof(high));
             }
+            uint16_t beforePens[kMaxWidth];
+            if (hasCustom && objsDrawn) {
+                memcpy(beforePens, pens, static_cast<size_t>(width) * sizeof(uint16_t));
+            }
             if (wide.side || wide.scroll[0] || wide.scroll[1] || wide.scroll[2] || wide.rows || wide.tile) {
                 DrawScroll<true>(static_cast<int>(layer) - 1, rasterLine, pens, priority, static_cast<uint8_t>(1u << n), belowObjects ? high : nullptr);
             } else {
                 DrawScroll<false>(static_cast<int>(layer) - 1, rasterLine, pens, priority, static_cast<uint8_t>(1u << n), belowObjects ? high : nullptr);
             }
+            if (hasCustom && objsDrawn) {
+                for (int x = 0; x < width; x++) {
+                    if (pens[x] != beforePens[x]) {
+                        scrollAboveObj[x] = 1;
+                    }
+                }
+            }
         }
     }
     for (int x = 0; x < width; x++) {
         out[x] = m_palette[pens[x]];
+    }
+    if (hasCustom) {
+        // Composite custom 32-bit RGBA sprites (ordered back-to-front by caller) with exact CPS-1 OBJ Z-depth occlusion
+        for (const CustomSprite &sp : customSprites) {
+            if (!sp.pixels || sp.width <= 0 || sp.height <= 0 || sp.alphaMul == 0) {
+                continue;
+            }
+            if (line >= sp.clipBottomY) {
+                continue;
+            }
+            const int sy = line - sp.screenY;
+            if (sy < 0 || sy >= sp.height) {
+                continue;
+            }
+            const uint32_t *row = sp.pixels + static_cast<size_t>(sy) * static_cast<size_t>(sp.width);
+            const int baseX = sp.screenX + wide.side;
+            for (int sx = 0; sx < sp.width; sx++) {
+                const int px = baseX + sx;
+                if (px < 0 || px >= width) {
+                    continue;
+                }
+                if (!sp.overlay) {
+                    if (scrollAboveObj[px] || objHigh[px] || objSlot[px] < sp.splitIndex) {
+                        continue;
+                    }
+                }
+                const uint32_t src = row[sp.flipX ? (sp.width - 1 - sx) : sx];
+                uint32_t a = src >> 24;
+                if (a == 0) {
+                    continue;
+                }
+                if (sp.alphaMul != 255) {
+                    a = (a * sp.alphaMul) / 255u;
+                    if (a == 0) continue;
+                }
+                if (a == 255) {
+                    out[px] = src & 0x00FFFFFFu;
+                } else {
+                    const uint32_t dst = out[px];
+                    const uint32_t inv = 255u - a;
+                    const uint32_t r = ((src & 0xFFu) * a + (dst & 0xFFu) * inv) / 255u;
+                    const uint32_t g = (((src >> 8) & 0xFFu) * a + ((dst >> 8) & 0xFFu) * inv) / 255u;
+                    const uint32_t b = (((src >> 16) & 0xFFu) * a + ((dst >> 16) & 0xFFu) * inv) / 255u;
+                    out[px] = r | (g << 8) | (b << 16);
+                }
+            }
+        }
     }
     if (markObjects) {
         // (an object's pixel where nothing in front of it has drawn since: as RenderLineAs marks them; and a marked

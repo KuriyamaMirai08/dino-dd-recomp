@@ -3,6 +3,7 @@
 //
 // The port's entry point: reads the ROM set, runs the game, shows and plays what it makes.
 #include "../recomp-common/start_launcher.h"
+#include <string_view>
 #include "game_info.h"
 
 #include "../runtime/game.h"
@@ -36,6 +37,7 @@
 #include "../recomp-common/borderless.h"
 #include "../recomp-common/folders.h"
 #include "../recomp-common/menu.h"
+#include "../recomp-common/menu_look.h"
 #include "../recomp-common/proxy.h"
 #include "../recomp-common/settings.h"
 #include "../recomp-common/state_slots.h"
@@ -772,6 +774,13 @@ static void SideArtBlurFeature() {
 }
 #endif
 
+// Dino on Android provides one touch controller per device.
+#ifdef __ANDROID__
+constexpr bool kDinoMobile = std::string_view(GAME_ID) == "dino";
+#else
+constexpr bool kDinoMobile = false;
+#endif
+
 void RegisterPortFeatures() {
 #ifdef GAME_BUTTONS
     SetButtonNames(GAME_BUTTONS);
@@ -1165,6 +1174,25 @@ void RegisterPortFeatures() {
                                   {"30 seconds", "60 seconds", "10 seconds", "Off"}});
     TheGame().commands.push_back({"video_show_folder", "Video", "Show videos folder",
                                   "Opens videos beside your saves, where Record video writes, in your file manager.", nullptr});
+    if (TheGame().coopMost > 2 && TheGame().coopPlayers) {
+        TheGame().commands.push_back({"online_host_2p", "Online", "Host 2-player room",
+                                      "Creates a private 2-player room, shows the 6-character code (auto-copied to clipboard) and LAN IP, "
+                                      "and waits for your friend to join. Same roster required on all devices.",
+                                      nullptr});
+        TheGame().commands.push_back({"online_host_3p", "Online", "Host 3-player room",
+                                      "Creates a private 3-player room, shows the 6-character code (auto-copied to clipboard) and LAN IP, "
+                                      "and waits for two friends to join (one player per device, PC and Android cross-play).",
+                                      nullptr});
+    } else {
+        TheGame().commands.push_back({"online_host_wait", "Online", "Host a room (wait for players)",
+                                      "Creates a private room, shows the 6-character code (auto-copied to clipboard) and LAN IP, "
+                                      "and waits for the other player to join.",
+                                      nullptr});
+    }
+    TheGame().commands.push_back({"online_join", "Online", "Join a room (code or LAN)",
+                                  "Join a friend's PC or Android room by 6-character room code, LAN IP address, or auto-discovered LAN room. "
+                                  "Supports Ctrl+V paste.",
+                                  nullptr});
     TheGame().commands.push_back({"online_host", "Online", "Host a match",
                                   "Others can join you online while you play on as you like (modes, the menu, save states): "
                                   "the match's code is at the bottom of the screen to give them, and with your name from the "
@@ -1206,16 +1234,17 @@ void RegisterPortFeatures() {
                                   0, {"No preference", "Player 1", "Player 2"}});
     TheGame().features.push_back({"online_unlisted", "Online", "Unlisted match",
                                   "Keeps matches you host out of the public lobby. Anyone you give the code to can "
-                                  "still join.", 0});
+                                  "still join.", kDinoMobile ? +kFeatureHidden : 0u});
     // A co-operative game's match (Game::coopMost): the host's Players in the match, up to what the board seats as set
     // now; two at a machine side by side (players 1 and 2, or 3 and 4), all in the host's widescreen.
     if (TheGame().coopMost > 2 && TheGame().coopPlayers) {
         Game &coop = TheGame();
         static const char *const kSizes[] = {"2", "3", "4"};
         coop.features.push_back({"online_match_players", "Online", "Players in the match",
+                                 kDinoMobile ? "One player per device. Wait for everyone before starting." :
                                  "When you host: how many people the match is for, on their own machines or two at one "
                                  "(People at this machine). Three or four needs as many on the Board page's Players.",
-                                 0, std::vector<const char *>(kSizes, kSizes + std::min(coop.coopMost, 4) - 1)});
+                                 0, std::vector<const char *>(kSizes, kSizes + std::min(coop.coopMost, kDinoMobile ? 3 : 4) - 1)});
         coop.matchPlayers = [] {
             return std::clamp(FeatureValue("online_match_players") + 2, 2, std::max(2, TheGame().coopPlayers()));
         };
@@ -1232,7 +1261,7 @@ void RegisterPortFeatures() {
                                               "host sets team sizes under Tag team)."
                                             : "1: your own controller. 2: two people sharing this machine in a match of three or "
                                               "four (the host sets Players in the match).",
-                                      0, {"1", "2"}});
+                                      kDinoMobile ? +kFeatureHidden : 0u, {"1", "2"}});
     }
     // (display_drawn: the CPU's picture, --video native, unless the GPU's is chosen, --video gpu; docs/NATIVE_VIDEO.md; read
     // as the game starts. It was display_picture, the GPU by default, and before that display_gpu, off, while the GPU's
@@ -2242,6 +2271,22 @@ void Port::MenuAct(Menu::Action action) {
 void Port::RunCommand(size_t index) {
     EarlySettle(); // (what it does to the game is not to be put back)
     const auto &commands = TheGame().commands;
+    if (index < commands.size() && !strcmp(commands[index].name, "online_host_2p")) {
+        HostWaitFromMenu(2);
+        return;
+    }
+    if (index < commands.size() && !strcmp(commands[index].name, "online_host_3p")) {
+        HostWaitFromMenu(3);
+        return;
+    }
+    if (index < commands.size() && !strcmp(commands[index].name, "online_host_wait")) {
+        HostWaitFromMenu(2);
+        return;
+    }
+    if (index < commands.size() && !strcmp(commands[index].name, "online_join")) {
+        OpenJoinDialog();
+        return;
+    }
     if (index < commands.size() && !strcmp(commands[index].name, "online_host")) {
         HostFromMenu();
         return;
@@ -2557,6 +2602,20 @@ bool Port::Tick() {
         // (the other player not here yet: said on the screen, as the readout, over the board's black picture)
         std::string error;
         const int state = net->Waiting(*this, error);
+        if (!opt.headless && net->Hosting() && !net->code.empty() && net->code != copiedRoomCode) {
+            CopyRoomCodeNow();
+        }
+        if (const char *waitShot = std::getenv("CPS2RECOMP_WAIT_SHOT"); waitShot && *waitShot && !net->code.empty()) {
+            static bool dumped = false;
+            if (!dumped) {
+                dumped = true;
+                std::vector<uint32_t> pixels;
+                uint32_t w = 0, h = 0;
+                MenuPicture(pixels, w, h, 0, 0);
+                DrawConnectingOverlay(pixels.data(), static_cast<int>(w), static_cast<int>(h));
+                WritePng(waitShot, pixels.data(), w, h);
+            }
+        }
         if (state == 0 && net->Hosting() && !net->Crossed().empty() && !net->Found()) {
             // (the invited player had invited this one to the same game at about the same moment: their match joined,
             // this one let go, so that the two don't both wait for the other)
@@ -2587,11 +2646,18 @@ bool Port::Tick() {
                 againAt = tick + 180;
                 return false;
             }
-            if (hostedFromMenu) {
+            if (menuOnline == MenuOnlineMode::Join) {
+                const std::string err = error;
+                SetHud({});
+                BackToSolo(false);
+                OpenJoinDialog(err);
+                return false;
+            }
+            if (hostedFromMenu || menuOnline == MenuOnlineMode::WaitHost) {
                 SetHud({});
                 BackToSolo(false);
                 hostNote = recomp::i18n::TrFormat("Stopped hosting: {}", {recomp::Tr(error)});
-                hostNoteUntil = tick + 300;
+                hostNoteUntil = tick + 360;
                 return false;
             }
             net->ended = error;
@@ -2600,7 +2666,7 @@ bool Port::Tick() {
             SetHud({});
             return false;
         }
-        if (state == 0 && hostedFromMenu && !net->Found()) {
+        if (state == 0 && menuOnline == MenuOnlineMode::SoloHost && hostedFromMenu && !net->Found()) {
             // (the one who came went quiet before the match began: the player's own game again, still hosted)
             SetHud({});
             BackToSolo(true);
@@ -2678,6 +2744,20 @@ bool Port::Tick() {
                 const bool again = !opt.headless && !net->Watching() && (net->Hosting() ? net->left || net->lost : net->lost);
                 if (net->SetFinished()) {
                     quit = true;
+                } else if (menuOnline == MenuOnlineMode::Join) {
+                    const std::string err = net->ended;
+                    BackToSolo(false);
+                    hostNote = recomp::Tr(err);
+                    hostNoteUntil = tick + 360;
+                } else if (menuOnline == MenuOnlineMode::WaitHost) {
+                    if (again) {
+                        Again(net->ended);
+                    } else {
+                        const std::string err = net->ended;
+                        BackToSolo(false);
+                        hostNote = recomp::Tr(err);
+                        hostNoteUntil = tick + 360;
+                    }
                 } else if (hostedFromMenu) {
                     BackToSolo(again); // (the other side gone: still hosted, the player's own game again)
                 } else if (again) {
@@ -5297,6 +5377,11 @@ static const char *const kExeSuffix = "";
 // The launcher's player name ([online] name in its launcher.ini: the collection's, or the game's own launcher's),
 // for a match hosted from the in-game menu
 std::filesystem::path LauncherFolder() {
+#ifdef __ANDROID__
+    const char *storage = SDL_GetAndroidExternalStoragePath();
+    if (!storage) storage = SDL_GetAndroidInternalStoragePath();
+    if (storage) return std::filesystem::path(storage) / recomp::FolderName("CPS-2 Recomp");
+#endif
     const char *base = SDL_GetBasePath();
     if (!base) {
         return {};
@@ -5356,7 +5441,28 @@ namespace {
             }
         }
         if (hosting && FeatureOn("online_unlisted")) settings.listed = false;
+        if (kDinoMobile && hosting) {
+            settings.listed = false;
+            settings.spectators = false;
+        }
     }
+}
+
+void Port::CopyRoomCodeNow() {
+    std::string code;
+    if (net && !net->code.empty()) {
+        code = net->code;
+    } else if (waitingHost && !waitingHost->code.empty()) {
+        code = waitingHost->code;
+    }
+    if (code.empty()) {
+        return;
+    }
+    copiedRoomCode = code;
+    if (!opt.headless) {
+        SDL_SetClipboardText(code.c_str());
+    }
+    copiedCodeUntil = tick + 240;
 }
 
 void Port::HostFromMenu() {
@@ -5373,6 +5479,7 @@ void Port::HostFromMenu() {
     settings.solo = true;
     settings.arcade = false;
     settings.port = Netplay::kDefaultPort;
+    settings.people = 1;
     ApplyOnlineSettings(settings, opt, true, AheadChosen());
     settings.renewCode.clear();
     settings.renewSecret.clear();
@@ -5382,13 +5489,193 @@ void Port::HostFromMenu() {
         waitingHost.reset();
         fprintf(stderr, "online: %s\n", error.c_str());
         menu.Open(true);
-        menu.Note(error);
+        menu.Note(recomp::Tr(error));
         return;
     }
     opt.net = settings;
     hostedFromMenu = true;
+    menuOnline = MenuOnlineMode::SoloHost;
+    copiedRoomCode.clear();
+    copiedCodeUntil = 0;
     menu.hosting = true;
     fprintf(stderr, "online: hosting from the menu; playing alone until someone joins\n");
+}
+
+void Port::HostWaitFromMenu(int players) {
+    menu.Close();
+    CloseJoinDialog();
+    if (waitingHost) {
+        StopHosting();
+    }
+    if (net || opt.headless) {
+        return;
+    }
+    ownFeatures.clear();
+    for (const Feature &feature : TheGame().features) {
+        ownFeatures[feature.name] = FeatureSetting(feature.name);
+    }
+    savedEepromPath = opt.eepromPath;
+    if (players >= 2 && FindFeature("online_match_players")) {
+        SetFeatureForNow("online_match_players", players - 2);
+        // Ensure Dino's Board Players setting does not silently clamp a 3-player room down to 2.
+        if (players >= 3 && FindFeature("board_player_mode") && FeatureValue("board_player_mode") == 1) {
+            SetFeatureForNow("board_player_mode", 0);
+        }
+    }
+    Netplay::Settings settings = opt.net;
+    settings.hosting = true;
+    settings.solo = false;
+    settings.arcade = false;
+    settings.watching = false;
+    settings.address.clear();
+    settings.port = Netplay::kDefaultPort;
+    settings.people = 1;
+    ApplyOnlineSettings(settings, opt, false, AheadChosen());
+    settings.listed = false;
+    settings.spectators = false;
+    settings.renewCode.clear();
+    settings.renewSecret.clear();
+    auto created = std::make_unique<Netplay>(settings);
+    std::string error;
+    if (!created->Begin(*this, error)) {
+        for (const auto &[name, value] : ownFeatures) {
+            SetFeatureForNow(name.c_str(), value);
+        }
+        ownFeatures.clear();
+        fprintf(stderr, "online: %s\n", error.c_str());
+        menu.Open(true);
+        menu.Note(recomp::Tr(error));
+        return;
+    }
+    menu.SetFullSpeed();
+    paused = false;
+    steps = 0;
+    typing = false;
+    EndSessionFeatures();
+    machine->Reset();
+    machine->audio.clear();
+    zoom.Forbid();
+    opt.net = settings;
+    net = std::move(created);
+    hostedFromMenu = true;
+    menuOnline = MenuOnlineMode::WaitHost;
+    connecting = true;
+    cameIn = false;
+    frame = 0;
+    copiedRoomCode.clear();
+    copiedCodeUntil = 0;
+    fprintf(stderr, "online: hosting %d-player private room from menu\n", players);
+}
+
+void Port::OpenJoinDialog(const std::string &error) {
+    menu.Close();
+    if (waitingHost) {
+        StopHosting();
+    }
+    if (net) {
+        return;
+    }
+    joinDialog.open = true;
+    joinDialog.error = error;
+    joinDialog.selectedLan = -1;
+    joinDialog.openedTick = tick;
+}
+
+void Port::CloseJoinDialog() {
+    joinDialog.open = false;
+    joinDialog.error.clear();
+    joinDialog.selectedLan = -1;
+}
+
+namespace {
+    // Normalize room code ("k7qm2x" / "k7q-m2x" -> "K7Q-M2X") or LAN/direct IP ("203.0.113.5[:7845]").
+    bool NormalizeJoinTarget(const std::string &raw, std::string &normalized, std::string &error) {
+        std::string s = raw;
+        while (!s.empty() && (s.front() == ' ' || s.front() == '\t' || s.front() == '\r' || s.front() == '\n')) s.erase(s.begin());
+        while (!s.empty() && (s.back() == ' ' || s.back() == '\t' || s.back() == '\r' || s.back() == '\n')) s.pop_back();
+        if (s.empty()) {
+            error = "Enter a 6-character room code or LAN IP address.";
+            return false;
+        }
+        if (s.find_first_of(".:") != std::string::npos) {
+            normalized = s;
+            return true;
+        }
+        static const std::string kAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+        std::string code;
+        for (char ch : s) {
+            if (ch == '-' || ch == ' ') continue;
+            const char up = static_cast<char>(toupper(static_cast<unsigned char>(ch)));
+            if (kAlphabet.find(up) == std::string::npos) {
+                error = "Invalid room code. Use 6 letters/digits (no 0, 1, I, L, O) or an IP address.";
+                return false;
+            }
+            code += up;
+        }
+        if (code.size() != 6) {
+            error = "Room code must be 6 characters (e.g. K7Q-M2X), or enter an IP address.";
+            return false;
+        }
+        normalized = code.substr(0, 3) + "-" + code.substr(3);
+        return true;
+    }
+}
+
+bool Port::JoinOnlineFromMenu(const std::string &target) {
+    if (net || opt.headless) {
+        return false;
+    }
+    std::string normalized, error;
+    if (!NormalizeJoinTarget(target, normalized, error)) {
+        joinDialog.error = error;
+        return false;
+    }
+    joinDialog.text = normalized;
+    ownFeatures.clear();
+    for (const Feature &feature : TheGame().features) {
+        ownFeatures[feature.name] = FeatureSetting(feature.name);
+    }
+    savedEepromPath = opt.eepromPath;
+    Netplay::Settings settings = opt.net;
+    settings.hosting = false;
+    settings.solo = false;
+    settings.arcade = false;
+    settings.watching = false;
+    settings.address = normalized;
+    settings.port = Netplay::kDefaultPort;
+    settings.people = 1;
+    ApplyOnlineSettings(settings, opt, false, AheadChosen());
+    settings.renewCode.clear();
+    settings.renewSecret.clear();
+    auto joining = std::make_unique<Netplay>(settings);
+    if (!joining->Begin(*this, error)) {
+        for (const auto &[name, value] : ownFeatures) {
+            SetFeatureForNow(name.c_str(), value);
+        }
+        ownFeatures.clear();
+        joinDialog.error = error;
+        fprintf(stderr, "online: join failed: %s\n", error.c_str());
+        return false;
+    }
+    CloseJoinDialog();
+    menu.Close();
+    menu.SetFullSpeed();
+    paused = false;
+    steps = 0;
+    typing = false;
+    EndSessionFeatures();
+    machine->Reset();
+    machine->audio.clear();
+    zoom.Forbid();
+    opt.net = settings;
+    net = std::move(joining);
+    hostedFromMenu = true;
+    menuOnline = MenuOnlineMode::Join;
+    connecting = true;
+    cameIn = false;
+    frame = 0;
+    fprintf(stderr, "online: joining %s from menu\n", normalized.c_str());
+    return true;
 }
 
 void Port::PumpHost() {
@@ -5400,9 +5687,13 @@ void Port::PumpHost() {
     std::string error;
     if (host->Waiting(*this, error) < 0 && waitingHost.get() == host) {
         fprintf(stderr, "online: stopped hosting: %s\n", error.c_str());
-        hostNote = "Stopped hosting: " + error;
+        hostNote = recomp::i18n::TrFormat("Stopped hosting: {}", {recomp::Tr(error)});
         hostNoteUntil = tick + 300;
         StopHosting();
+        return;
+    }
+    if (!opt.headless && waitingHost && !waitingHost->code.empty() && waitingHost->code != copiedRoomCode) {
+        CopyRoomCodeNow();
     }
 }
 
@@ -5412,6 +5703,7 @@ void Port::MatchComing() {
     for (const Feature &feature : TheGame().features) {
         ownFeatures[feature.name] = FeatureSetting(feature.name);
     }
+    savedEepromPath = opt.eepromPath;
     menu.Close();
     menu.SetFullSpeed();
     paused = false;
@@ -5431,6 +5723,11 @@ void Port::MatchComing() {
 void Port::StopHosting() {
     waitingHost.reset();
     hostedFromMenu = false;
+    if (menuOnline == MenuOnlineMode::SoloHost) {
+        menuOnline = MenuOnlineMode::None;
+    }
+    copiedRoomCode.clear();
+    copiedCodeUntil = 0;
     menu.hosting = false;
     fprintf(stderr, "online: stopped hosting\n");
 }
@@ -5454,10 +5751,14 @@ void Port::BackToSolo(bool stillHosting) {
     chat.clear();
     chatHistory.clear();
     boardNoted.clear();
+    SetHud({});
     for (const auto &[name, value] : ownFeatures) {
         SetFeatureForNow(name.c_str(), value);
     }
     ownFeatures.clear();
+    if (!savedEepromPath.empty()) {
+        opt.eepromPath = savedEepromPath;
+    }
     zoom.Forbid(false);
     machine->SetBoardTiming(BoardTimingWanted());
     if (cpsplus && !machine->cpsplus) {
@@ -5469,6 +5770,9 @@ void Port::BackToSolo(bool stillHosting) {
         SoundtrackFollow();
     }
     hostedFromMenu = false;
+    menuOnline = MenuOnlineMode::None;
+    copiedRoomCode.clear();
+    copiedCodeUntil = 0;
     if (!stillHosting) {
         fprintf(stderr, "online: playing alone again\n");
         return;
@@ -5485,16 +5789,289 @@ void Port::BackToSolo(bool stillHosting) {
     }
     opt.net = settings;
     hostedFromMenu = true;
+    menuOnline = MenuOnlineMode::SoloHost;
     fprintf(stderr, "online: playing alone again, still hosting\n");
 }
 
 void Port::LeaveOnline() {
     leaving = false;
-    if (hostedFromMenu) {
+    if (menuOnline == MenuOnlineMode::Join && connecting) {
+        BackToSolo(false);
+        OpenJoinDialog();
+        return;
+    }
+    if (hostedFromMenu || menuOnline != MenuOnlineMode::None) {
         BackToSolo(false);
     } else {
         quit = true;
     }
+}
+
+namespace {
+    bool HitRect(const SDL_FRect &r, float x, float y) {
+        return r.w > 0 && r.h > 0 && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+    }
+}
+
+void Port::DrawJoinDialog(uint32_t *pixels, int width, int height) const {
+    using namespace recomp::menu_look;
+    const Canvas canvas{pixels, width, height};
+    const Type type{canvas, nullptr};
+    // Dim backdrop so the frozen game behind stays softly visible
+    canvas.Fill(0, 0, static_cast<float>(width), static_cast<float>(height), {8, 11, 18, 200});
+
+    const float dot = std::max(1.0f, std::floor(std::min(static_cast<float>(width) / 430.0f, static_cast<float>(height) / 320.0f)));
+    const float cardW = std::min(static_cast<float>(width) - 24.0f, 380.0f * dot);
+    const float cardH = std::min(static_cast<float>(height) - 24.0f, 272.0f * dot);
+    const float cx = std::floor((width - cardW) * 0.5f);
+    const float cy = std::floor((height - cardH) * 0.5f);
+    const float pad = 14.0f * dot;
+    const float innerW = cardW - 2.0f * pad;
+    const float rad = 5.0f * dot;
+
+    // Outer shadow + card body + crisp accent border
+    FillRound(canvas, cx - 2 * dot, cy - 2 * dot, cardW + 4 * dot, cardH + 4 * dot, rad + dot, {0, 0, 0, 120});
+    FillRound(canvas, cx, cy, cardW, cardH, rad, {15, 20, 30, 248});
+    Ring(canvas, cx, cy, cardW, cardH, std::max(1.0f, dot), {62, 108, 168, 220});
+
+    float y = cy + pad;
+    // Header row: title + clickable roster pill
+    const std::string title = recomp::Tr("Join Online Room");
+    type.Draw(cx + pad, y, dot, {240, 246, 255, 255}, title);
+
+    if (FindFeature("jimmy_dd")) {
+        const bool dd = FeatureOn("jimmy_dd");
+        const std::string rosterText = recomp::Tr(dd ? "Roster: Double Dragon (12P) [F8]" : "Roster: Original Dino (4P) [F8]");
+        const float rw = type.Width(rosterText, dot) + 12.0f * dot;
+        const float rh = 13.0f * dot;
+        const float rx = cx + cardW - pad - rw;
+        const float ry = y - 2.5f * dot;
+        FillRound(canvas, rx, ry, rw, rh, 3.0f * dot, dd ? Color{38, 72, 118, 255} : Color{44, 52, 68, 255});
+        Ring(canvas, rx, ry, rw, rh, 1.0f, dd ? Color{110, 196, 255, 220} : Color{120, 134, 156, 180});
+        type.Draw(rx + 6.0f * dot, ry + 3.0f * dot, dot, dd ? Color{176, 226, 255, 255} : Color{216, 224, 236, 255}, rosterText);
+        joinDialog.btnRoster = {rx, ry, rw, rh};
+    } else {
+        joinDialog.btnRoster = {};
+    }
+    y += 15.0f * dot;
+
+    // Prompt line
+    const std::string prompt = recomp::Tr("Enter the host's 6-character code or LAN IP (same roster required):");
+    type.Draw(cx + pad, y, dot, {168, 184, 206, 255}, prompt);
+    y += 12.0f * dot;
+
+    // Input box
+    const float boxH = 22.0f * dot;
+    const bool boxActive = joinDialog.selectedLan < 0;
+    FillRound(canvas, cx + pad, y, innerW, boxH, 3.0f * dot, {9, 13, 20, 255});
+    Ring(canvas, cx + pad, y, innerW, boxH, std::max(1.0f, dot), boxActive ? Color{112, 196, 255, 255} : Color{56, 68, 88, 220});
+    const bool cursorOn = ((SDL_GetTicks() / 450) % 2) == 0;
+    if (joinDialog.text.empty()) {
+        const std::string ph = recomp::Tr("Room code (e.g. K7Q-M2X) or IP (e.g. 203.0.113.5)");
+        type.Draw(cx + pad + 7.0f * dot, y + 7.0f * dot, dot, {104, 118, 140, 255}, ph);
+        if (boxActive && cursorOn) {
+            canvas.Fill(cx + pad + 6.0f * dot, y + 5.0f * dot, std::max(1.0f, dot), 11.0f * dot, {124, 210, 255, 255});
+        }
+    } else {
+        const std::string shown = joinDialog.text + (boxActive && cursorOn ? "_" : "");
+        type.Draw(cx + pad + 7.0f * dot, y + 7.0f * dot, dot, {255, 232, 128, 255}, shown);
+    }
+    y += boxH + 8.0f * dot;
+
+    // Action buttons row
+    const float btnH = 18.0f * dot;
+    const float gap = 6.0f * dot;
+    const auto drawBtn = [&](float bx, float bw, const std::string &label, Color bg, Color border, Color fg) -> SDL_FRect {
+        FillRound(canvas, bx, y, bw, btnH, 3.0f * dot, bg);
+        Ring(canvas, bx, y, bw, btnH, 1.0f, border);
+        const float tw = type.Width(label, dot);
+        type.Draw(bx + std::max(3.0f * dot, (bw - tw) * 0.5f), y + 5.0f * dot, dot, fg, label);
+        return {bx, y, bw, btnH};
+    };
+    const bool canJoin = !joinDialog.text.empty() ||
+                         (joinDialog.selectedLan >= 0 && joinDialog.selectedLan < static_cast<int>(joinDialog.lanMatches.size()));
+    const float wJoin = 92.0f * dot, wPaste = 92.0f * dot, wCancel = 72.0f * dot;
+    joinDialog.btnJoin = drawBtn(cx + pad, wJoin, recomp::Tr("Join (Enter)"),
+                                 canJoin ? Color{44, 152, 118, 255} : Color{32, 46, 56, 255},
+                                 canJoin ? Color{112, 236, 190, 255} : Color{64, 78, 96, 200},
+                                 canJoin ? Color{250, 255, 252, 255} : Color{130, 144, 162, 255});
+    joinDialog.btnPaste = drawBtn(cx + pad + wJoin + gap, wPaste, recomp::Tr("Paste (Ctrl+V)"),
+                                  {34, 52, 82, 255}, {96, 152, 214, 220}, {226, 238, 255, 255});
+    joinDialog.btnCancel = drawBtn(cx + cardW - pad - wCancel, wCancel, recomp::Tr("Back (Esc)"),
+                                   {44, 48, 60, 255}, {108, 116, 134, 200}, {222, 228, 238, 255});
+    y += btnH + 8.0f * dot;
+
+    // Error banner (if any)
+    if (!joinDialog.error.empty()) {
+        const std::string errText = recomp::Tr(joinDialog.error);
+        const auto wrapped = type.Wrap(errText, dot, innerW - 12.0f * dot);
+        const float errH = std::max(16.0f * dot, (static_cast<float>(wrapped.size()) * 10.0f + 7.0f) * dot);
+        FillRound(canvas, cx + pad, y, innerW, errH, 3.0f * dot, {84, 26, 30, 245});
+        Ring(canvas, cx + pad, y, innerW, errH, 1.0f, {240, 112, 108, 230});
+        float ey = y + 4.0f * dot;
+        for (const std::string &line : wrapped) {
+            type.Draw(cx + pad + 6.0f * dot, ey, dot, {255, 204, 198, 255}, line);
+            ey += 10.0f * dot;
+        }
+        y += errH + 8.0f * dot;
+    }
+
+    // Discovered LAN rooms list
+    canvas.Fill(cx + pad, y, innerW, 1.0f, {48, 62, 86, 200});
+    y += 6.0f * dot;
+    type.Draw(cx + pad, y, dot, {136, 208, 255, 255}, recomp::Tr("LAN Rooms Found Automatically"));
+    y += 12.0f * dot;
+
+    joinDialog.lanRects.clear();
+    const float footerY = cy + cardH - pad - 10.0f * dot;
+    if (joinDialog.lanMatches.empty()) {
+        type.Draw(cx + pad, y + 2.0f * dot, dot, {126, 140, 162, 255},
+                  recomp::Tr("Scanning LAN for PC / Android rooms... (or enter a 6-character code above)"));
+    } else {
+        const float rowH = 18.0f * dot;
+        for (size_t i = 0; i < joinDialog.lanMatches.size() && y + rowH <= footerY - 4.0f * dot; i++) {
+            const launcher::LanMatch &m = joinDialog.lanMatches[i];
+            const bool sel = joinDialog.selectedLan == static_cast<int>(i);
+            FillRound(canvas, cx + pad, y, innerW, rowH, 3.0f * dot, sel ? Color{36, 78, 128, 255} : Color{22, 30, 44, 240});
+            Ring(canvas, cx + pad, y, innerW, rowH, 1.0f, sel ? Color{124, 206, 255, 255} : Color{52, 66, 90, 200});
+            std::string label = m.address;
+            if (!m.name.empty()) label += "  " + m.name;
+            label += "  " + recomp::i18n::TrFormat("({} open)", {std::to_string(std::max(1, m.wanted))});
+            type.Draw(cx + pad + 6.0f * dot, y + 5.0f * dot, dot, sel ? Color{255, 255, 255, 255} : Color{212, 226, 244, 255}, label);
+            const std::string clickHint = recomp::Tr("Click / Enter");
+            const float cw = type.Width(clickHint, dot);
+            type.Draw(cx + cardW - pad - cw - 6.0f * dot, y + 5.0f * dot, dot, {116, 224, 178, 255}, clickHint);
+            joinDialog.lanRects.push_back({cx + pad, y, innerW, rowH});
+            y += rowH + 4.0f * dot;
+        }
+    }
+
+    // Footer legend
+    type.Draw(cx + pad, footerY, dot, {132, 146, 168, 255},
+              recomp::Tr("Enter: Join   Ctrl+V: Paste   Up/Down: LAN   F8: Roster   Esc: Back"));
+}
+
+int Port::JoinDialogClick(float x, float y) const {
+    if (!joinDialog.open) return 0;
+    if (HitRect(joinDialog.btnJoin, x, y)) return 1;
+    if (HitRect(joinDialog.btnPaste, x, y)) return 2;
+    if (HitRect(joinDialog.btnRoster, x, y)) return 3;
+    if (HitRect(joinDialog.btnCancel, x, y)) return 4;
+    for (size_t i = 0; i < joinDialog.lanRects.size(); i++) {
+        if (HitRect(joinDialog.lanRects[i], x, y)) return 100 + static_cast<int>(i);
+    }
+    return 0;
+}
+
+void Port::DrawConnectingOverlay(uint32_t *pixels, int width, int height) const {
+    using namespace recomp::menu_look;
+    const Canvas canvas{pixels, width, height};
+    const Type type{canvas, nullptr};
+    canvas.Fill(0, 0, static_cast<float>(width), static_cast<float>(height), {10, 14, 22, 255});
+
+    const float dot = std::max(1.0f, std::floor(std::min(static_cast<float>(width) / 430.0f, static_cast<float>(height) / 320.0f)));
+    const float cardW = std::min(static_cast<float>(width) - 24.0f, 360.0f * dot);
+    const float cardH = std::min(static_cast<float>(height) - 24.0f, 232.0f * dot);
+    const float cx = std::floor((width - cardW) * 0.5f);
+    const float cy = std::floor((height - cardH) * 0.5f);
+    const float pad = 16.0f * dot;
+    const float innerW = cardW - 2.0f * pad;
+
+    FillRound(canvas, cx, cy, cardW, cardH, 6.0f * dot, {16, 22, 34, 252});
+    Ring(canvas, cx, cy, cardW, cardH, std::max(1.0f, dot), {68, 122, 186, 230});
+
+    const auto drawCentered = [&](float yPos, float d, Color col, const std::string &s) {
+        const float tw = type.Width(s, d);
+        type.Draw(cx + (cardW - tw) * 0.5f, yPos, d, col, s);
+    };
+
+    float y = cy + pad;
+    const bool hosting = net && net->Hosting();
+    drawCentered(y, dot, {136, 212, 255, 255}, recomp::Tr(hosting ? "Online Room Lobby" : "Joining Online Room"));
+    y += 14.0f * dot;
+
+    // Roster + room capacity pill
+    if (FindFeature("jimmy_dd")) {
+        const bool dd = FeatureOn("jimmy_dd");
+        const int cap = net ? net->Players() : 2;
+        std::string badge = recomp::Tr(dd ? "Double Dragon Roster (12P)" : "Original Dino Roster (4P)");
+        if (hosting) {
+            badge += "  ·  " + recomp::i18n::TrFormat("{}-Player Room", {std::to_string(cap)});
+        }
+        const float bw = type.Width(badge, dot) + 14.0f * dot;
+        const float bh = 14.0f * dot;
+        FillRound(canvas, cx + (cardW - bw) * 0.5f, y, bw, bh, 3.0f * dot, dd ? Color{32, 62, 102, 255} : Color{40, 48, 64, 255});
+        drawCentered(y + 3.5f * dot, dot, dd ? Color{186, 230, 255, 255} : Color{216, 224, 236, 255}, badge);
+        y += bh + 10.0f * dot;
+    }
+
+    if (!rejoin.empty()) {
+        drawCentered(y, dot, {255, 212, 112, 255}, recomp::Tr(rejoin));
+        y += 12.0f * dot;
+    }
+
+    // Animated waiting line
+    static const char *const kDots[] = {"   ", ".  ", ".. ", "..."};
+    const std::string waitLine = (net ? recomp::Tr(net->waiting) : std::string(recomp::Tr("Joining again in a moment"))) + kDots[(tick / 30) % 4];
+    drawCentered(y, dot, {242, 246, 252, 255}, waitLine);
+    y += 16.0f * dot;
+
+    waitBtnCopy = {};
+    waitBtnCancel = {};
+
+    // Room code box (big & high contrast)
+    if (net && !net->code.empty()) {
+        const float boxW = std::min(innerW, 240.0f * dot);
+        const float boxH = 38.0f * dot;
+        const float bx = cx + (cardW - boxW) * 0.5f;
+        FillRound(canvas, bx, y, boxW, boxH, 4.0f * dot, {16, 44, 38, 255});
+        Ring(canvas, bx, y, boxW, boxH, std::max(1.0f, dot), {88, 226, 152, 240});
+        drawCentered(y + 6.0f * dot, dot, {168, 240, 204, 255}, recomp::Tr("Room Code (Share with PC / Android Friends)"));
+        const float codeDot = std::max(dot, dot * 1.5f);
+        drawCentered(y + 19.0f * dot, codeDot, {118, 255, 168, 255}, net->code);
+        y += boxH + 7.0f * dot;
+
+        const bool justCopied = tick < copiedCodeUntil;
+        drawCentered(y, dot, justCopied ? Color{122, 246, 178, 255} : Color{154, 172, 196, 255},
+                     recomp::Tr(justCopied ? "Room code copied to clipboard!" : "Press C to copy room code"));
+        y += 13.0f * dot;
+    } else if (hosting) {
+        drawCentered(y, dot, {154, 172, 196, 255}, recomp::Tr("Requesting 6-character room code..."));
+        y += 16.0f * dot;
+    }
+
+    // LAN direct address
+    if (hosting && net && !net->lan.empty() && net->Invited().empty()) {
+        drawCentered(y, dot, {196, 218, 246, 255}, recomp::i18n::TrFormat("On this network: {}", {net->lan}));
+        y += 13.0f * dot;
+    }
+
+    // Bottom action buttons
+    const float btnH = 19.0f * dot;
+    const float btnY = cy + cardH - pad - btnH;
+    const auto drawBtn = [&](float bx, float bw, const std::string &label, Color bg, Color border, Color fg) -> SDL_FRect {
+        FillRound(canvas, bx, btnY, bw, btnH, 3.0f * dot, bg);
+        Ring(canvas, bx, btnY, bw, btnH, 1.0f, border);
+        const float tw = type.Width(label, dot);
+        type.Draw(bx + std::max(3.0f * dot, (bw - tw) * 0.5f), btnY + 5.5f * dot, dot, fg, label);
+        return {bx, btnY, bw, btnH};
+    };
+    const std::string cancelLabel = recomp::Tr((hostedFromMenu || menuOnline != MenuOnlineMode::None) ? "Cancel (Esc)" : "Quit (Esc)");
+    if (hosting && net && !net->code.empty()) {
+        const float wCopy = 112.0f * dot, wCancel = 104.0f * dot, gap = 10.0f * dot;
+        const float startX = cx + (cardW - (wCopy + wCancel + gap)) * 0.5f;
+        waitBtnCopy = drawBtn(startX, wCopy, recomp::Tr("Copy Code (C)"), {28, 76, 62, 255}, {92, 224, 158, 230}, {212, 255, 232, 255});
+        waitBtnCancel = drawBtn(startX + wCopy + gap, wCancel, cancelLabel, {54, 46, 56, 255}, {152, 118, 126, 210}, {238, 224, 228, 255});
+    } else {
+        const float wCancel = 120.0f * dot;
+        waitBtnCancel = drawBtn(cx + (cardW - wCancel) * 0.5f, wCancel, cancelLabel, {54, 46, 56, 255}, {152, 118, 126, 210}, {238, 224, 228, 255});
+    }
+}
+
+int Port::ConnectingOverlayClick(float x, float y) const {
+    if (HitRect(waitBtnCopy, x, y)) return 1;
+    if (HitRect(waitBtnCancel, x, y)) return 2;
+    return 0;
 }
 
 
@@ -6517,7 +7094,7 @@ void Port::RunFrame() {
             for (const char key : keys) {
                 MenuAct(MenuTestKey(key));
             }
-            if (second != std::string::npos && menu.IsOpen()) {
+            if (second != std::string::npos && (menu.IsOpen() || joinDialog.open)) {
                 std::vector<uint32_t> pixels;
                 uint32_t width = 0, height = 0;
                 // (CPS2RECOMP_MENU_SIZE=WxH: at that size, as on a screen of it; the menu compact as the Arcade monitor page says)
@@ -6527,9 +7104,14 @@ void Port::RunFrame() {
                 }
                 menu.SetCompact(CompactMenuChosen() || (wantHeight > 0 && wantHeight < 2 * Video::kHeight && port::ArcadeResolution() != port::ArcadeMode::Off));
                 MenuPicture(pixels, width, height, wantWidth, wantHeight);
-                menu.Draw(pixels.data(), static_cast<int>(width), static_cast<int>(height));
+                if (joinDialog.open) {
+                    DrawJoinDialog(pixels.data(), static_cast<int>(width), static_cast<int>(height));
+                } else {
+                    menu.Draw(pixels.data(), static_cast<int>(width), static_cast<int>(height));
+                }
                 WritePng(opt.menuTest.substr(second + 1).c_str(), pixels.data(), width, height);
             }
+            joinDialog.open = false;
             menu.Close();
         }
     }
@@ -6576,6 +7158,7 @@ void Port::RunFrame() {
     std::string path, error;
     if (!net && AtFrame(opt.stateLoad, frame, path) && !LoadState(path, error)) {
         fprintf(stderr, "%s\n", error.c_str());
+        stateLoadFailed = true;
     }
     if (net && connecting) {
         Step(pressed); // (--net-arcade: the host playing while it waits)
@@ -6983,7 +7566,8 @@ std::string LauncherFeatureList() {
     };
     for (recomp::FeatureInfo &f : list) {
         // (and a game's Advanced options: a fix for one game's own board fault, say; on its page under their own heading)
-        if (f.category == kAdvanced || std::any_of(std::begin(kInLauncher), std::end(kInLauncher), [&f](const char *name) { return f.name == name; })) {
+        if (((kDinoMobile || std::string_view(GAME_ID) == "dino") && (f.name == "online_match_players" || f.name == "jimmy_dd")) ||
+            f.category == kAdvanced || std::any_of(std::begin(kInLauncher), std::end(kInLauncher), [&f](const char *name) { return f.name == name; })) {
             f.flags |= recomp::kFeatureLauncher;
         }
     }
@@ -7571,7 +8155,7 @@ void StartArtScan(port::Port &p) {
 void SayFailed(const port::Options &opt, const std::string &error) {
     fprintf(stderr, "%s: %s\n", GAME_NAME, error.c_str());
     if (!opt.headless) {
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, GAME_NAME, error.c_str(), nullptr);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, recomp::Tr(GAME_NAME), recomp::Tr(error.c_str()), nullptr);
     }
 }
 
@@ -7628,8 +8212,10 @@ static LONG WINAPI SayCrash(EXCEPTION_POINTERS *e) {
 
 int main(int argc, char **argv) {
 #ifdef _WIN32
-    // (a windowed program has no console: started from one, its output goes there, unless it was sent elsewhere)
-    if (!GetStdHandle(STD_ERROR_HANDLE) && AttachConsole(ATTACH_PARENT_PROCESS)) {
+    // (optional diagnostic log file when launched from a windowed launcher without a console)
+    if (const char *logPath = std::getenv("RECOMP_LOG"); logPath && *logPath) {
+        freopen(logPath, "w", stderr);
+    } else if (!GetStdHandle(STD_ERROR_HANDLE) && AttachConsole(ATTACH_PARENT_PROCESS)) {
         freopen("CONOUT$", "w", stdout);
         freopen("CONOUT$", "w", stderr);
     }
@@ -8019,7 +8605,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "online: %s\n", p.net->ended.c_str());
         // (a finished set closes quietly: the launcher that started the game is still there, waiting for it)
         if (!p.opt.headless && !p.net->SetFinished()) {
-            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, GAME_NAME, p.net->ended.c_str(), nullptr);
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, recomp::Tr(GAME_NAME), recomp::Tr(p.net->ended.c_str()), nullptr);
         }
     }
     if (p.opt.checkRewrites && !ReportRewrites()) {
@@ -8051,6 +8637,9 @@ int main(int argc, char **argv) {
         if (!same) {
             return 6;
         }
+    }
+    if (p.opt.headless && p.stateLoadFailed && result == 0) {
+        result = 1;
     }
     return ProgramEnded() >= 0 ? ProgramEnded() : result;
 }

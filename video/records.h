@@ -77,6 +77,19 @@ namespace native_video {
         void Describe(const Layers &other, FILE *out) const;
     };
 
+    // Local personal crossover extension: 32-bit RGBA custom sprites composited into CPS-1 scanlines with exact
+    // CPS-1 OBJ Z-depth split occlusion (slots < splitIndex stay in front) and Scroll-1/high-layer respect.
+    struct CustomSprite {
+        const uint32_t *pixels = nullptr; // 0xAABBGGRR (R in low byte, A in top byte)
+        int width = 0, height = 0;
+        int screenX = 0, screenY = 0;     // top-left on 384x224 canvas (before side)
+        int splitIndex = 0;               // CPS-1 OBJ slot index; slots < splitIndex draw in front
+        bool flipX = false;
+        bool overlay = false;             // true: draw over Scroll 1 HUD (e.g. character portrait)
+        int clipBottomY = 256;            // scanlines >= clipBottomY are clipped (e.g. Stage 2 swamp water)
+        uint8_t alphaMul = 255;           // global opacity multiplier (e.g. respawn invincibility blink)
+    };
+
     // What a game's sources set on the picture (Video's members of the same names, video.h: a wider picture, its
     // screens and objects moved, tiles beyond the board's columns, holes filled, objects hidden or changed, marks, the
     // layers drawn), which the picture drawn from the records follows as video.cpp does
@@ -98,6 +111,8 @@ namespace native_video {
         unsigned frontLevel = 0;
         // (the scene export's, port/scene.h: each pixel's front object, 1 + its entry (0 none), lines of the picture's width)
         uint16_t *objectEntries = nullptr;
+        const CustomSprite *customSprites = nullptr;
+        size_t customSpriteCount = 0;
     };
 
     // The board's side: the upload the palette chip makes now, from its registers and video RAM

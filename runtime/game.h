@@ -117,6 +117,7 @@ struct Game {
     std::vector<Feature> features;
     void (*migrateSettings)(recomp::Ini &ini) = nullptr; // adapt older saved choices before reading them
     void (*migrateOption)(std::string &name, int &value) = nullptr; // the equivalent old --features spellings
+    uint32_t (*compatHash)() = nullptr; // optional game-specific build compatibility hash for netplay (F06)
     std::vector<Command> commands;
     std::vector<Page> pages;
     void (*beforeFrame)(Machine &machine) = nullptr; // with the players' input set, before the game runs a frame

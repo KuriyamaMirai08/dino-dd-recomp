@@ -1,356 +1,213 @@
-# CPS-2 Recomp
+# 恐龙快打 × 双截龙（原生 C++ 静态重编译 · PC / Android 跨平台联机版）
 
-**[Join me on Discord](https://discord.gg/cyVJBEgvbE)**
-
-[![CI](https://github.com/tmcleroy/cps2recomp/actions/workflows/ci.yml/badge.svg)](https://github.com/tmcleroy/cps2recomp/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/tmcleroy/cps2recomp?include_prereleases)](https://github.com/tmcleroy/cps2recomp/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-**Unofficial native PC ports of Capcom's CPS-2 arcade games (and a CPS-1 one), for macOS, Linux (Steam Deck and
-ARM64 included), Windows and Android, in one download with one launcher.** Each game's program is translated ahead of time
-into C++ and runs on a machine written for this project, not an emulator. The fighting games add a full training
-mode, online play with rollback, widescreen and new modes.
+> **Upstream / 上游项目致谢**：本项目基于开源项目 [**`tmcleroy/cps2recomp`**](https://github.com/tmcleroy/cps2recomp)（GPL-3.0）二次开发，完整保留其 CPS-1 / CPS-2 原生静态重编译框架与回滚联机架构。  
+> **English Summary**: A GPL-3.0 fork of `tmcleroy/cps2recomp` that injects all 12 fighters from *Double Dragon* (Neo Geo, 1995) into the statically recompiled native C++ port of *Cadillacs and Dinosaurs* (`dino`), adding Simplified Chinese menus (open-source SIL OFL-1.1 **Fusion Pixel 12px** font), 1P–3P co-op, and PC ↔ Android cross-platform rollback netplay. **Zero ROMs, sprites, audio, or proprietary fonts are included** — follow the 5 steps below with your own legally owned `dino.zip` and `doubledr.zip` to reproduce the exact same build locally.
 
-**[Get started →](#getting-started)**
+---
 
-**No game files are included.** You need your own copy of each game: its arcade ROM set (a CPS-2 game's with its key
-file). Only the versions named below work for each game, and this project cannot help you get one.
-[`dat/cps2recomp.dat`](dat/cps2recomp.dat) (also included in every release download) lists every set and the files each
-game reads, with their sizes and checksums: use a ROM manager (**clrmamepro**, **ROMVault**) to check your sets or
-rebuild them from what you have. See [MAME's guide to ROM sets](https://docs.mamedev.org/usingmame/aboutromsets.html)
-for how split, merged and non-merged sets work and why files may be missing.
+## 合规与免责声明（必读）
 
-![The model viewer: Psylocke at 1.5x, going through her animations](docs/screenshots/msh/model-viewer-psylocke.gif)
+**本仓库不包含任何受版权保护的游戏资产**：
+- ❌ 不包含任何街机 ROM（`dino.zip`、`doubledr.zip` 等）、加密密钥或 BIOS
+- ❌ 不包含任何提取后的精灵贴图、头像、语音/音效包（`.pack` / `.png` / `.wav`）
+- ❌ 不包含任何商业字体（简体中文点阵字库已替换为开源 **SIL OFL-1.1** 的 [Fusion Pixel 12px](https://github.com/TakWolf/fusion-pixel-font)，详见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)）
+- ✅ 仅提供 **纯源码、声明式角色配置（`fighters/*.json`）、纯 Python 离线解包与构建脚本、编译/联机教程**
 
-![The colour editor: Rogue's green suit turned purple and her yellows pink, colour by colour](docs/screenshots/xmvsf/colour-editor-rogue.gif)
+你需要自备合法拥有的街机 ROM 集合，按照下文教程在**你自己的电脑上**完成提取与编译。只要使用同一套标准 ROM，本仓库的确定性构建管线生成的 25 个 `.pack` 资源包与原版实测版本 **SHA-256 比特级完全一致**，生成的 PC 与 Android 版本可直接跨平台联机（协议版本 `32`，联机签名 `ddc9a897`）。
 
-![Training mode in Street Fighter Alpha 2, in widescreen: hit boxes, input displays, the damage readout and the frame meter](docs/screenshots/sfa2/training.gif)
+---
 
-![Custom colours: Morrigan in nine colourings made in the colour editor](docs/screenshots/vampire_savior/morrigan-colours-1.png)
+## 核心功能亮点
 
-## The games
+1. **原版《恐龙快打》100% 完整保留**：全部 8 关流程、恐龙 / 杂兵 / Boss、油桶与道具拾取、冷热兵器、QSound 原版音乐音效全部原生 C++ 运行，并可随时按 **`F8`** 一键切回原版 4 名主角。
+2. **《双截龙》（Neo Geo 1995）全 12 名角色完整融合**：
+   - Billy、Jimmy（含 **Dragon Billy / Dragon Jimmy** 双龙变身形态）、Marian、Abobo、Amon、Eddie、Rebecca、Dulton、Cheng-Fu、Burnov、Duke、Shuko 全 12 人解锁
+   - 原版 6×2 选人界面、左上角头像/名字、过关结算头像、阵亡续币切换角色
+   - 四键普攻（轻/中/重/特重，含蹲姿 4 键与扫堂腿）、6 帧原像素冲刺跑、安全抓取与投掷、76 招原版必杀/超必杀（支持搓招与 `G`/`H` 一键简易施法）、终结技期间真无敌
+   - 从自备 `doubledr.zip` 直接解码的 191 条 YM2610 ADPCM-A 原版角色语音与旁白报幕
+3. **完整简体中文界面**：基于开源 SIL OFL-1.1 **Fusion Pixel 12px** 点阵字体生成内置字模，暂停菜单（`Esc`）与联机界面零乱码。
+4. **PC ↔ Android 跨平台 2P / 3P 回滚联机**：
+   - 支持 **六位房间码异地联机**（自动 UDP 穿洞 + TURN 中继兜底）与 **同局域网自动发现 / IP 直连**
+   - 内置 Windows 中文图形化联机启动器（`play_dino_online.bat`），游戏内按 `Esc` → **`联机`** 也可随时开房或加入
+   - 已修复 Windows Hyper-V/WSL2 占用 7845 UDP 端口自动换端口、以及多路径握手并发误踢问题
 
-| Game | ROM set | Notes |
-| --- | --- | --- |
-| [**Super Street Fighter II**](games/ssf2/README.md) (1993) | `ssf2` (World 931005) | The New Challengers: the first on the CPS-2, with bonus stages |
-| [**Super Street Fighter II Turbo**](games/ssf2t/README.md) (1994) | `ssf2xjr1` (Japan 940223), [`ssf2tur1`](games/ssf2tur1/README.md) (USA 940223) | The tournament revision; Akuma and the old characters without codes; and [Super Street Fighter II EX](games/ssf2t/README.md#super-street-fighter-ii-ex), with the bonus stages, and [Ultra Street Fighter II](games/ssf2t/README.md#ultra-street-fighter-ii), with Evil Ryu and Violent Ken |
-| [**Hyper Street Fighter II**](games/hsf2/README.md) (2004) | `hsf2` (USA 040202) | Every character in each game of the series' version, against each other; Akuma without a code |
-| [**Street Fighter Alpha**](games/sfa/README.md) (1995) | `sfa` (Europe 950727) | [Alpha EX](games/sfa/README.md#street-fighter-alpha-ex) too, with its console mode and Akuma, Dan and M. Bison to choose |
-| [**Street Fighter Alpha 2**](games/sfa2/README.md) (1996) | `sfa2u` (USA 960430) | Team battle and Marvel-style tag (2 vs 2 for four players) |
-| [**Street Fighter Zero 2**](games/sfz2j/README.md) (1996) | `sfz2j` (Japan 960430) | Alpha 2's Japanese version; in English too, with Evil Ryu, with the [English Restoration](games/sfz2j/README.md#in-english) patch |
-| [**Street Fighter Zero 2 Alpha**](games/sfz2al/README.md) (1996) | `sfz2al` (Asia 960826), [`sfz2alj`](games/sfz2alj/README.md) (Japan 960805) | Alpha 2's later revision, with the EX characters; the Japanese script in English too, with the [English Restoration](games/sfz2al/README.md#in-english) patch; and [Alpha 2 Gold](games/sfz2al/README.md#street-fighter-alpha-2-gold) and [Alpha 2 EX](games/sfz2al/README.md#street-fighter-alpha-2-ex), with Cammy |
-| [**Street Fighter Alpha 3**](games/sfa3/README.md) (1998) | `sfa3u` (USA 980904), [`sfz3jr1`](games/sfz3jr1/README.md) (Japan 980727) | Team battle and tag; Balrog, Juni and Juli without codes; [Alpha 3 MAX](games/sfa3/README.md#street-fighter-alpha-3-max)'s ten more fighters, and Upper's six |
-| [**Super Gem Fighter Mini Mix**](games/pocket_fighter/README.md) (1997) | `sgemf` (USA 970904) | |
-| [**X-Men: Children of the Atom**](games/xmcota/README.md) (1994) | `xmcota` (Euro 950331) | Juggernaut, Magneto and Akuma without codes |
-| [**X-Men: Children of the Atom (Japan)**](games/xmcotaj/README.md) (1994) | `xmcotaj` (Japan 950105) | The release before it, and the [English Restoration](games/xmcotaj/README.md#x-men-children-of-the-atom-in-english) |
-| [**Marvel Super Heroes**](games/msh/README.md) (1995) | `msh` (Europe 951024) | Dr. Doom and Thanos without codes |
-| [**Marvel Super Heroes (Japan)**](games/mshj/README.md) (1995) | `mshj` (Japan 951117) | The last release, and the [EX](games/mshj/README.md#marvel-super-heroes-ex) patch: Anita to play, a console mode, four colours a fighter |
-| [**X-Men vs. Street Fighter**](games/xmvsf/README.md) (1996) | `xmvsf` (Europe 961004), [`xmvsfjr3`](games/xmvsfjr3/README.md) (Japan 960910) | Tag-team co-op, and 2 vs 2 for four players |
-| [**X-Men vs. Street Fighter (Japan)**](games/xmvsfj/README.md) (1996) | `xmvsfj` (Japan 970113) | The last release, and the [EX](games/xmvsfj/README.md#x-men-vs-street-fighter-ex) patch: Apocalypse to play, a console mode, four colours a fighter |
-| [**Marvel Super Heroes vs. Street Fighter**](games/mshvsf/README.md) (1997) | `mshvsf` (Europe 970625) | Tag-team co-op, and 2 vs 2 for four players |
-| [**Marvel Super Heroes vs. Street Fighter (Japan)**](games/mshvsfj/README.md) (1997) | `mshvsfj` (Japan 970707) | Norimaro, and the [EX](games/mshvsfj/README.md#marvel-super-heroes-vs-street-fighter-ex) patch: Cyber-Akuma and Apocalypse to play, a console mode, four colours a fighter |
-| [**Marvel vs. Capcom**](games/mvsc/README.md) (1998) | `mvsc` (Europe 980123) | Tag-team co-op, and 2 vs 2 for four players |
-| [**Super Puzzle Fighter II Turbo**](games/puzzle_fighter/README.md) (1996) | `spf2t` (Europe 960529), [`spf2tu`](games/spf2tu/README.md) (USA 960620) | A puzzle training mode and CPU battle, and the [X'](games/puzzle_fighter/README.md#x-x-prime) patch: the X' balance of HD Remix |
-| [**Darkstalkers: The Night Warriors**](games/dstlk/README.md) (1994) | `dstlk` (Europe 940705) | Huitzil and Pyron at a switch |
-| [**Vampire: The Night Warriors**](games/vampj/README.md) (1994) | `vampj` (Japan 940705) | Darkstalkers' Japanese version; in English too, with the [English Restoration](games/vampj/README.md#in-english) patch, and the [EX](games/vampj/README.md#darkstalkers-ex) patch: Huitzil and Pyron to play, a console mode |
-| [**Night Warriors: Darkstalkers' Revenge**](games/nwarr/README.md) (1995) | `nwarr` (Europe 950316) | Huitzil and Pyron at a switch |
-| [**Vampire Hunter: Darkstalkers' Revenge**](games/vhuntj/README.md) (1995) | `vhuntj` (Japan 950316) | Night Warriors' Japanese version; in English too, with the [English Restoration](games/vhuntj/README.md#in-english) patch, and the [EX](games/vhuntj/README.md#night-warriors-ex) patch |
-| [**Cyberbots: Fullmetal Madness**](games/cybots/README.md) (1995) | `cybots` (Europe 950424) | Giant robots on four buttons; Super-8, Gaits, Warlock and Killer Bee at a switch |
-| [**Cyberbots (Japan)**](games/cybotsj/README.md) (1995) | `cybotsj` (Japan 950420) | Cyberbots' Japanese version; its story in English with the [English Restoration](games/cybotsj/README.md#in-english) patch, and the [EX](games/cybotsj/README.md#cyberbots-ex) patch: four more pilots, a console mode |
-| [**Vampire Savior**](games/vampire_savior/README.md) (1997) | `vsavj` (Japan 970519), [`vsavu`](games/vsavu/README.md) (USA 970519) | Tag team battle; in English too, with the [English Restoration](games/vampire_savior/README.md#in-english) patch, and with Donovan, Huitzil, Pyron and Dee in [Vampire Savior Arrange](games/vampire_savior/README.md#vampire-savior-arrange) |
-| [**Vampire Savior 2**](games/vsav2/README.md) (1997) | `vsav2` (Japan 970913) | Donovan, Phobos and Pyron back; in English too, with the [English Translation](games/vsav2/README.md#in-english) patch, and with Gallon, Aulbath, Sasquatch and Dee in [Vampire Savior 2 Arrange](games/vsav2/README.md#vampire-savior-2-arrange); all five Darkstalkers games in one in [Darkstalkers Chronicle EX](games/vsav2/README.md#darkstalkers-chronicle-ex) |
-| [**Vampire Hunter 2**](games/vhunt2/README.md) (1997) | `vhunt2` (Japan 970929) | Night Warriors' cast on Vampire Savior's engine; in English too, with the [English Translation](games/vhunt2/README.md#in-english) patch, and with Jedah, Lilith, Q-Bee, B.B. Hood and Dee in [Night Warriors 2 Arrange](games/vhunt2/README.md#night-warriors-2-arrange) |
-| [**Vampire Savior Definitive**](games/vsav_definitive/README.md) (beta) | `vsavj` and `vsav2` (and `dstlk`, `nwarr`, `sfa`, `sfa2u`, `sfa3u`, `ssf2xjr1`, `msh`, `xmvsf`, `mshvsf`, `mvsc`, `xmcota`, `sgemf`, `cybots`, `sf2`, `sf2ce`, `sf2hf` for their stages) | Vampire Savior with all eighteen characters, and other games' stages |
-| [**Alien vs. Predator**](games/avsp/README.md) (1994) | `avspu` (USA 940520) | Beat-'em-up: three players, or four with the port's own, a stage to start at, score attack |
-| [**Armored Warriors**](games/armwar/README.md) (1994) | `armwar` (Europe 941024) | Mech beat-'em-up: three players, or four with the port's own, a stage to start at, score attack, stage and model viewers, free play, cheats |
-| [**Dungeons & Dragons: Tower of Doom**](games/ddtod/README.md) (1993, early) | `ddtod` (Europe 940412) | Fantasy beat-'em-up: four players with four buttons each, four characters who level up, the shops and the map's choices, five languages, score attack, free play, cheats |
-| [**Dungeons & Dragons: Shadow over Mystara**](games/ddsom/README.md) (1996, early) | `ddsomu` (USA 960619) | Fantasy beat-'em-up: four players with four buttons each, six characters who level up and cast spells, score attack, free play, cheats |
-| [**Battle Circuit**](games/batcir/README.md) (1997, early) | `batcir` (Europe 970319) | Beat-'em-up: four players, five bounty hunters and the shop's upgrades, score attack, free play, cheats |
-| [**Street Fighter II: The World Warrior**](games/sf2/README.md) (1991, CPS-1) | `sf2` (World 910522) | The first, eight characters to choose; on the classic CPS-1 |
-| [**Street Fighter II: Champion Edition**](games/sf2ce/README.md) (1992, CPS-1) | `sf2ce` (World 920513) | The bosses playable, mirror matches; on the classic CPS-1 |
-| [**Street Fighter II: Champion Edition (Japan)**](games/sf2cej/README.md) (1992, CPS-1) | `sf2cejb` (Japan 920513), [`sf2cejc`](games/sf2cejc/README.md) (Japan 920803) | The Japanese board's own program: Japanese names and quotes, versus on 1 credit |
-| [**Street Fighter II: Hyper Fighting**](games/sf2hf/README.md) (1992, CPS-1) | `sf2hf` (World 921209) | Faster, new moves and colours; on the classic CPS-1 |
-| [**Street Fighter II: Hyper Fighting CSL Edition**](games/sf2hf_csl/README.md) (CPS-1 mod) | `sf2hf_csl` (Corner Store Legends Edition) | Hyper Fighting mod: ~20 colours per fighter, 2P stage select, stun/reversal callouts, cleaned-up stages |
-| [**Street Fighter II: Hyper Fighting CSL Remix Edition**](games/sf2hf_cslr/README.md) (CPS-1 mod) | `sf2hf_cslr` (CSL Remix Edition) | Hyper Fighting balance mod, the first CSL mod: more even characters, Super Turbo dizzy, the CSL extras |
-| [**Ghouls'n Ghosts**](games/ghouls/README.md) (1988, CPS-1) | `ghouls` (World), [`daimakair`](games/daimakair/README.md) (Japan, resale) | Platform game; classic CPS-1 with YM2151 and OKI sound |
-| [**Cadillacs and Dinosaurs**](games/dino/README.md) (1993, CPS-1) | `dino` (World 930201), [`dinoj`](games/dinoj/README.md) (Japan 930201) | Beat-'em-up: three players, or four with the port's own in `dino`, a stage to start at, score attack |
-| [**The Punisher**](games/punisher/README.md) (1993, CPS-1) | `punisheru` (USA 930422), [`punisherj`](games/punisherj/README.md) (Japan 930422) | Beat-'em-up: two players, a stage to start at, score attack |
-| [**Warriors of Fate**](games/wof/README.md) (1992, CPS-1) | `wof` (World 921031) | Beat-'em-up: three players, or four with the port's own, widescreen, a round to start at, score attack, stage viewer |
-| [**Final Fight**](games/ffight/README.md) (1989, CPS-1) | `ffight` (World, set 1) | Beat-'em-up: two players, a stage to start at, score attack, stage viewer |
-| [**Ultra Final Fighter**](games/ffightsf2/README.md) (CPS-1 mod) | `ffightsf2`, made from your `ffight` and `usf2u` by the [Super Final Fighter](https://github.com/TimeLincoln/super-final-fighter) ROM builder | Final Fight with the cast of Ultra Street Fighter II's backport: their moves, supers and endings, a block, a character select. Two more versions, from your `ssf2t` or `ssf2`: **Super Final Fighter Turbo** (`ffightst`) and **Super Final Fighter** (`ffights2`) |
-| [**Final Fight Anniversary Edition**](games/ffightae/README.md) (2022, by [Arcade Atavism](https://www.patreon.com/arcade_atavism)) | `ffightae_cps2`, made from your `ffight` and `sfa3` by [its installer](https://github.com/originalgrego/FinalFightAE-CPS2-Installer) | Arcade Atavism's CPS-2 remake of Final Fight: three players, QSound, a stage to start at, score attack, stage viewer |
-| [**Captain Commando**](games/captcomm/README.md) (1991, CPS-1) | `captcomm` (World 911202) | Beat-'em-up: four players, widescreen, a stage to start at, score attack, stage viewer |
-| [**The King of Dragons**](games/kod/README.md) (1991, CPS-1, early) | `kod` (World 910805) | Fantasy beat-'em-up: three players, or four with the port's own, five characters who level up, a stage to start at, score attack, stage viewer |
-| [**Saturday Night Slam Masters**](games/slammast/README.md) (1993, CPS-1, early) | `slammastu` (USA 930713) | Wrestling: up to four players, free play, cheats |
-| [**Muscle Bomber Duo**](games/mbombrd/README.md) (1993, CPS-1, early) | `mbombrd` (World 931206) | Wrestling, two against two: up to four players, widescreen, free play, cheats |
-| [**Ring of Destruction**](games/ringdest/README.md) (1994, CPS-2, early) | `ringdest` (Europe 940902) | Fighting: free play, cheats |
-| [**Capcom Sports Club**](games/csclub/README.md) (1997, CPS-2) | `csclub` (Europe 971017) | Soccer, basketball and tennis, or one alone (Kick Stars, Smash Stars, Dunk Stars); soccer co-op and golden goal, extra and secret teams; widescreen, cheats |
-| [**Giga Wing**](games/gigawing/README.md) (1999) | `gigawing` (USA 990222) | Shoot-'em-up: training mode, true hit boxes, score attack, caravan, boss rush |
-| [**Mars Matrix**](games/mmatrix/README.md) (2000) | `mmatrix` (USA 000412) | Takumi's vertical shoot-'em-up: training mode, true hit boxes, score attack, caravan, boss rush |
-| [**Progear**](games/progear/README.md) (2001) | `progearu` (USA 010117) | Cave's horizontal shoot-'em-up: training mode, true hit boxes, score attack, caravan, boss rush |
-| [**Progear (Japan)**](games/progearj/README.md) (2001) | `progearj` (Japan 010117) | *Progear no Arashi*: the Japanese board's own program, with everything Progear has |
-| [**Dimahoo**](games/dimahoo/README.md) (2000) | `dimahoou` (USA 000121) | Raizing's vertical shoot-'em-up: training mode, true hit boxes, score attack, caravan, boss rush |
-| [**1941: Counter Attack**](games/1941/README.md) (1990, CPS-1) | `1941u` (USA 900227) | Capcom's vertical shoot-'em-up: training mode, true hit boxes, score attack, caravan, boss rush |
-| [**19XX: The War Against Destiny**](games/x19xx/README.md) (1995) | `19xxu` (USA 951207) | Vertical shoot-'em-up: training mode, true hit boxes, score attack, caravan, boss rush |
-| [**1944: The Loop Master**](games/1944/README.md) (2000) | `1944u` (USA 000620) | Raizing's vertical shoot-'em-up: training mode, true hit boxes, score attack, caravan, boss rush, all sixteen stages |
+---
 
-Each game's page has all it does, with pictures.
+## 从零复现教程（5 步还原完整游戏）
 
-| | | |
-| --- | --- | --- |
-| [![Street Fighter Alpha 2: training mode](docs/screenshots/sfa2/training.png)](games/sfa2/README.md) | [![Vampire Savior: training mode](docs/screenshots/vampire_savior/training.png)](games/vampire_savior/README.md) | [![Cadillacs and Dinosaurs: three players](docs/screenshots/dino/three-players.png)](games/dino/README.md) |
+### 第 1 步：准备环境与自备 ROM
 
-## Four players in the three-player games
-
-[Alien vs. Predator](games/avsp/README.md#four-players), [Armored Warriors](games/armwar/README.md#four-players),
-[Cadillacs and Dinosaurs](games/dino/README.md#four-players) (`dino`), [Warriors of
-Fate](games/wof/README.md#four-players) and [The King of Dragons](games/kod/README.md#four-players) were made for three
-players; the port adds a fourth. Choose "Four, one chute" or "Four, a chute each" in the Board page's **Players**
-setting: the fourth has its own panel and "4P" cursor, credits and place in the high scores, and the enemies come as for
-three.
-
-## Training mode
-
-Every fighting game has a full training mode, from the in-game menu (not yet the two classic Street Fighter II games):
-
-- **Hit boxes** (and throw boxes in Alpha 2 and 3), **frame data** and a **frame meter**, an **input display**, and a
-  combo and damage readout (and stun, in the Street Fighter games and Pocket Fighter).
-- **A dummy** that stands, crouches or jumps, guards (high, low or after the first hit), techs, gets up quickly,
-  reverses, and **records and replays** what you show it, from the menu or with Coin (twice to record, once to replay)
-  (each game's page says what its dummy can do).
-- Health and meter refilled, a stage of your choice, and **start over** from the round's beginning with one button.
-
-**[More about training mode →](docs/TRAINING.md)**
-
-## Match replays
-
-Every match you play in a fighting game, offline or online, is kept (the in-game menu's **Replays** tab lists them) to
-watch again with training mode's hit boxes, input display and frame data on, from a bar of controls on the screen:
-stop, a frame on or back, rewind, fast forward, slow motion, the round before or after, and a loop over one moment.
-The mouse works it too: click the buttons, or drag along the timeline.
-**Take over either player** from any frame and play on against what the other did, and reset to that point as
-often as you like.
-An online first-to set is kept whole, as one replay, with the set's score along the top as it stood at each moment.
-The launcher's **Tools** tab lists them too: **Export** makes one into an MP4 video of the game alone, with none of the
-replay's controls or readouts in it.
-
-## Online play
-
-Two players on two machines, or four on up to four in the tag-team games, with **rollback** netcode. Any mix of macOS,
-Linux, the Steam Deck and Windows can play each other.
-
-- **Host** a match from the launcher, or from the game you're playing (its menu's **Online** tab: you play on until
-  someone joins), and give the other player its **code**: they type it on the launcher's **Online** page. If you've
-  set your name, the match is also listed in the **lobby**, where anyone can pick it from **Online matches**. Nothing
-  needs setting up on either router.
-- **On the same network** (LAN), no internet needed: a match hosted there shows under **On this network** on the other
-  machines' Online page, to join with one press. Its host's game shows its address, which the join box takes too.
-- The **waiting room** lists the players whose Online page is open: **Invite** one to a match in any game, and they
-  **Accept** from their launcher.
-- Both players need the same version of CPS-2 Recomp (the launcher shows yours at the top); a match on another
-  version is greyed in the list. Your ROM sets may be different regions of the game: the match is the host's region
-  (best effort: the same set is surest).
-- Each player presses Start to come in, as at the arcade. The match uses the host's board settings (difficulty,
-  timer, rounds); cheats are off.
-- **Four players**: in the tag-team games, with Tag team at 2 vs 2 on the host, a match is four people, each on their
-  own machine or two at a machine (**People at this machine** on the Online page), all joining with the one code. The
-  games with three or four players play online with all of them too (**Players in the match**, on the host's Online
-  page) ([more](docs/ONLINE.md)).
-- **Ball battle and tag team online**: in two-person matches, the host starts either from its page in the in-game menu
-  (Esc), at once for both, with the host's options. The other player changes their own fighter from their menu (the
-  game pauses for both meanwhile), and the mode starts again with it.
-- **Training together online**: in every fighting game the host can start a **training session** for both players
-  (Esc, **Training mode**, **Start**): no clock, no knock-outs, and the host drives it, its Training mode options (refills,
-  hit boxes, frame data, the input display...) the same on both screens. Either player can start the round over for both.
-- **Your own input delay and run-ahead**: each player chooses their own, as on Fightcade (the launcher's Online page,
-  or the game's menu); the match is the same for everyone. The **input lag readout** (Display tab) shows what a
-  press takes to show, online too.
-- **On screen:** the players' **names** and the **score** at the top, the **win streak** of a player who keeps winning,
-  and, if you like, **network stats** at the top right as on Fightcade: ping, jitter, each player's delay and
-  run-ahead, and rollbacks.
-- **FT3 / FT5 / FT10:** in every fighting game, the host chooses **Set format** under Host on the **Online** page.
-  Everyone sees the score, and the first side to reach the target wins the set; after the machines agree on the
-  result it is shown for ten seconds, counted down on the screen (time to say good games in the chat), and they
-  return to the launcher. Casual keeps the score with no end.
-- **Watch** a match: a host who allows spectators has **Watch** on its lobby entry once the match is under way. Up to
-  eight viewers follow it, a moment behind, without touching it.
-- **Chat** with the other players during a match: press T (or a gamepad's right stick, or the touch screen's Chat) and
-  type, on a keyboard or your system's on-screen keyboard. It goes between the playing machines.
-- A dropped connection waits for the other player to come back with the same code.
-
-**[More about online play →](docs/ONLINE.md)**: the lobby, the waiting room, joining by address, and how rollback works.
-
-## Everything else
-
-- **A PC that only plays**: the launcher can open with the computer, full screen, straight into a game, and restart or
-  shut the computer down from the game's menu, so a stick is all it needs (the launcher's Start up card).
-  Each game also starts by itself from a command or a frontend ([more](docs/CABINET.md)).
-- **Widescreen** in the fighting games, Warriors of Fate, Captain Commando and Muscle Bomber Duo: 16:9, with more of
-  the stage on each side ([more](docs/PICTURE.md#widescreen)).
-- **Other games' stages**: Vampire Savior Definitive, the other Vampire Savior games, the Alpha games and the Street
-  Fighter II games can fight on every other fighting game's stages in the collection, as those games show them, their
-  music too, the classic CPS-1 Street Fighter IIs' among them. Each needs that game's ROM set.
-  With **Opponent's stages** each match is on one of the opponent's own stages from all those games, in turn: Ryu in
-  Alpha 3 fights you on his Alpha 3, Alpha 2, Alpha, Street Fighter II and Gem Fighter stages
-  ([more](docs/MODES.md#the-stage)).
-  <img width="6144" height="4064" alt="vsav-all-stages" src="https://github.com/user-attachments/assets/71327539-0b51-499f-af01-8c0c55448471" />
-
-- **Stage select**: the in-game menu's **Stage** tab puts the fights on the stage you choose, the game's own or
-  another game's, whatever is played: arcade, versus, training, survival, the team and endless battles, and online
-  (the host's choice) ([more](docs/MODES.md#the-stage)).
-- **Alternative modes** in the fighting games: survival, ring out, an endless battle the game plays itself, and in
-  most a tag team battle; plus a stage viewer and a model viewer that saves a character's animations as PNG frames, sheets and looping GIFs ([more](docs/MODES.md#model-viewer)).
-- **Scene and stage export**: any moment of any game saved as its layers, each a see-through PNG (the scroll screens,
-  the objects, and each sprite by itself), for a frame or a few seconds of them; and in the fighting games' stage viewer, a whole stage from end to
-  end, each layer in full with its parallax pace ([more](docs/FEATURES.md#scene-export)).
-- **Video recording**: what you play and hear saved as an MP4 that plays anywhere, the pixels sharp at 3 times the
-  board's size or more, the custom soundtrack too (Alt+F12, or the menu's **Capture** tab); and **instant replay**, the
-  last 30 seconds saved after they happen (Alt+Shift+F12) ([more](docs/FEATURES.md#video-recording)).
-- **Speedrun timer**: a stopwatch over the picture in every game, in real time or in the game's own frames, started
-  and stopped with F4 and set back with Shift+F4, and in the videos you record ([more](docs/FEATURES.md#speedrun-timer)).
-- **Ball battle**, a ball game in the Vampire Savior games, the Street Fighter Alphas, the Street Fighter IIs and Marvel vs. Capcom: each fighter on a half of the stage, hitting a big ball past the other with
-  their attacks, first to 3, 5 or 10 ([more](docs/COURT.md)).
-- **Shoot-'em-up training mode** in Giga Wing, Mars Matrix, Progear, Dimahoo, 1941, 19XX and 1944: any stage or straight at its boss, back to the start with one
-  button, or to a practice point you set anywhere, and rewind through the last half a minute ([more](docs/PRACTICE.md)); the ships' true hit boxes, the enemies' and their shots' in any mode; a score attack,
-  a caravan and a boss rush; and the board's slowdown, or none ([more](docs/MODES.md#the-shoot-em-ups)).
-- **The picture your way**: sharp or smooth scaling, 4:3 or square pixels (a vertical game stood upright), and RetroArch shaders (CRT, scanlines,
-  xBRZ and more, or your own preset). A camera zoom follows either fighter, keeps both in view, or closes in
-  and out with the fighters' distance while the health bars stay put ([more](docs/PICTURE.md)).
-- **Arcade monitors and CRT TVs**: one setting (CRT output) and the game goes full screen on the CRT at the board's
-  own 224 lines and exact 59.637 Hz, synced to it with a frame delay. On Windows the mode is made as the game starts
-  with Switchres, as GroovyMAME does: CRT Emudriver is all it needs, no modes to install.
-- **Controls**: keyboard, gamepad or arcade stick, every button changeable per player and per game, also from the in-game menu: press each direction and button as the panel shown asks (handy for a stick with no labels).
-- **An in-game menu**: save states (on a gamepad button too, each slot saying what it holds), reset and quit always in its top row, every option under the same tabs in every
-  game (Game, Display, Sound, Online, Training, Modes, Stage, Cheats, Capture), rewind and a practice point, speed and
-  pause, frame advance; for a keyboard, a gamepad (LB/RB change tab, X puts an option back) or the mouse. On an arcade
-  monitor it is drawn at the board's own resolution, sharp on a 15 kHz CRT.
-- **English, Brazilian Portuguese, Spanish or Korean** in the launcher and every game's menu: chosen once in the launcher (or
-  the system's language). The games' own words are left as they are.
-- **The board's speed**: the processor runs as on the real board, so every game plays at the board's speed and
-  slows down where and as much as the board does: matched to real CPS-1 and CPS-2 boards' measured timing
-  ([docs/TIMING.md](docs/TIMING.md)) and checked frame by frame against the boards' FPGA cores
-  ([the proof](docs/ACCURACY.md)). **Slowdown → None** gives it every clock instead.
-- **Run-ahead** (Auto picks as many frames as this machine can afford, never past the game's own lag) **Early frame** (experimental: a press starts the next frame at once: about 6 ms less lag) and, in the fighting games (not the Slam Masters ones), **One frame less** (experimental: the picture the game holds back a frame shown at once: 16 ms less lag, the game the same; [how it is measured](docs/LATENCY.md)), the board's operator settings, free play, rapid fire, and straight to the title at start-up.
-- **Your high scores kept**: the ranking stays from one play to the next (the board forgets it at power off).
-- **A custom soundtrack**: your own music files in place of the board's music ([how](docs/SOUNDTRACK.md)).
-- **CPS+ 2.0 soundtracks**. Put the `.cpk` files in `soundtracks/` beside `settings.ini` or in your custom soundtrack
-  folder. For a supported game, choose **CPS+ soundtrack** and **Pack volume** on the Sound page. **Original** lets
-  you use the board's music or your custom soundtrack. Packs are off during online play.
-- **Multi game**: play several games one after another, such as an endless battle through every stage of each
-  ([more](docs/MODES.md#multi-game)).
-- **A launcher in the in-game menu's look**: your games as a grid of their last screens, title screens or covers
-  (the games' arcade flyers, downloaded for you, or your own), Play and the few things set
-  before a game starts; LB/RB through its tabs. **Updates** in the launcher, and a **portable mode** that keeps
-  everything on a drive you carry ([the launcher](docs/LAUNCHER.md)).
-
-
-## Getting started
-
-1. Download the build for your system from the [releases page](https://github.com/tmcleroy/cps2recomp/releases) and
-   unpack it.
-2. Open the launcher (`CPS-2 Recomp.app`, `cps2recomp-launcher`). On its Settings tab, **Choose folder…** and pick the
-   folder you keep your ROM sets in: it finds each game's set by name (`sfa2u.zip`, `sfa2u.7z`, `sfa2u.rar` or a folder of the set's files).
-   Your ROM sets are only ever read.
-3. Press **Play** beside a game.
-
-While playing, Esc or `F1` opens the in-game menu (on a gamepad: the left stick's click, or Start and Select
-together).
-
-- **macOS:** the app isn't notarized: the first time, right-click it and choose Open. Move it to Applications first,
-  so that it can update itself.
-- **Windows:** run `cps2recomp-launcher.exe`.
-- **Linux:** run `cps2recomp-launcher`.
-
-### Android
-
-1. Download `CPS2Recomp-android.apk` from the releases page on your phone or tablet and open it to install it
-   (Android 9 or later, 64-bit ARM; allow installs from your browser or file manager when asked).
-2. Open CPS-2 Recomp and press **Add ROM sets…** on its Settings tab: choose your sets' zips, 7zs or rars, as many at once as you
-   like. They are copied into the app's folder.
-3. Press **Play** beside a game.
-
-The games show a stick and buttons on the screen (in the fighting games also **3P** and **3K**, all three punches or
-kicks at once); a gamepad connected over Bluetooth or USB works too, and takes their
-place. Back, or the screen's **Menu**, opens the in-game menu.
-
-### Steam Deck
-
-1. In Desktop Mode, download `CPS2Recomp-linux-x86_64.tar.gz` from the releases page, extract it, and move the
-   `CPS2Recomp` folder somewhere it can stay (a new `Applications` folder in your home folder, say).
-2. Copy your ROM sets into one folder on the Deck.
-3. Open `cps2recomp-launcher`, **Choose folder…** on the Settings tab, and pick that folder.
-4. On each game's page, press **Add to Steam**. The games then appear in Gaming Mode under **Non-Steam**.
-
-## What you need
-
-- The ROM set of each game you want, as named in the table above: a .zip, .7z or .rar (with its parent set's beside it if your
-  collection keeps the shared files there) or a folder of its files. The launcher checks every file and says why a
-  set won't do: a split set without its parent's zip, an old set without its `.key` file, another revision, a hack or
-  another game's set. A current MAME set, non-merged, is the surest. A set whose program is right
-  but has another dump of a graphics or samples file still plays, with a warning. **Other regions** of the same release work too for many games, played as the board plays in
-  that region, and so do strygo's patches from [arcadepatches.com](https://arcadepatches.com/): **[every region and patch
-  supported](docs/VERSIONS.md)**. For QSound exactly as the chip makes it, keep `qsound.zip` or `qsound_hle.zip` (the
-  chip's own program, `dl-1425.bin`) beside your sets, unless they have that file already. Other revisions don't work: each port is made from one version's program.
-  Vampire Savior Definitive needs both `vsavj` and `vsav2`, and shows the first
-  Darkstalkers', Night Warriors', Alpha's, Alpha 2's, Alpha 3's, Super Turbo's, Super Gem Fighter's, Cyberbots' and five Marvel
-  games' stages with `dstlk`, `nwarr`, `sfa`, `sfa2u`, `sfa3u`, `ssf2xjr1`, `msh`, `xmvsf`, `mshvsf`, `mvsc`, `xmcota`,
-  `sgemf` and `cybots` too.
-- macOS 10.15 Catalina or later (Apple silicon or Intel), Linux x86_64 or ARM64 (SteamOS included), Windows 10 or 11, 64-bit, or
-  Android 9 or later on 64-bit ARM, with Vulkan.
-- A gamepad or stick is recommended (six buttons for the fighting games, four for Cyberbots).
-
-## How it works
-
-Each game's 68000 program is translated ahead of time into C++ and compiled into that game's program, and the parts
-its features touch are rewritten by hand as readable C++, each checked call by call against the game's own code. The
-board (video, the QSound chip, the sound CPU, the settings memory) is code written for this project, not an emulator.
-The [toolkit](docs/TOOLKIT.md) is shared by every game, so a fix or a feature there reaches all of them.
-
-## Building from source
-
-With your own ROM sets in `rom/<id>/` (ignored by Git), CMake, Ninja, SDL 3 and Python 3:
-
+#### 1.1 克隆仓库
 ```sh
-make GAME=sfa2              # twice the first time
-make GAME=sfa2 explore      # optional, about ten minutes: finds more of the game's code (games/<id>/entries.txt)
-make collection             # every game whose ROM set is here, and the launcher
+git clone https://github.com/KuriyamaMirai08/dino-dd-recomp.git
+cd dino-dd-recomp
 ```
 
-[docs/BUILDING.md](docs/BUILDING.md) has every platform and the checks; [docs/TOOLKIT.md](docs/TOOLKIT.md) has how the
-toolkit works and how a game is added.
+#### 1.2 准备你的合法 ROM 文件（放入 `rom/` 目录，已被 `.gitignore` 忽略）
 
-## Feedback and contributing
+将以下两份标准 MAME 非合并（Non-Merged）ROM 压缩包放入仓库根目录下的 `rom/` 文件夹：
 
-Bug reports and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) for the rules (above all: nothing
-from any game, ever, and never a key). Security reports go by [SECURITY.md](SECURITY.md).
+| 本地路径 | 对应街机基板 | 说明与校验 |
+| :--- | :--- | :--- |
+| `rom/dino.zip`（或解压至 `rom/dino/`） | Capcom CPS-1 + QSound | *Cadillacs and Dinosaurs*（`dino`，World 930201），16 个文件 CRC32 清单见 [`games/dino/game.cfg`](games/dino/game.cfg) 与 [`dat/cps2recomp.dat`](dat/cps2recomp.dat) |
+| `rom/doubledr.zip` | SNK Neo Geo MVS/AES（NGH-082） | *Double Dragon*（`doubledr`，1995 Technōs），需包含 `082-p1.p1`、`082-c1.c1`~`082-c8.c8`、`082-m1.m1`、`082-v1.v1`、`082-v2.v2` |
 
-## Related projects
+> 本项目不提供任何 ROM 获取渠道，请自行使用合法备份并使用 `clrmamepro` / `ROMVault` 核对校验和。
 
-| Project | What |
-| --- | --- |
-| [satrecomp](https://github.com/tmcleroy/satrecomp) | The same kind of toolkit for Sega Saturn games |
-| [recomp-common](https://github.com/tmcleroy/recomp-common) | The in-game menu, settings and launcher this project and satrecomp share |
+---
 
-## License and credits
+### 第 2 步：一键从 `doubledr.zip` 提取并生成全部双截龙素材包（约 15 秒）
 
-[GPL-3.0-only](LICENSE). [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) has the notices in full.
+安装 Python 3（3.10+）以及依赖库 `numpy` 和 `pillow`：
 
-- The program cipher (`machine/cps2crypt.*`) is MAME's (BSD-3-Clause), worked out by Andreas Naive and Nicola
-  Salmoria. The QSound model follows MAME's (superctr, Valley Bell), and the hardware facts follow MAME's CPS-2 and
-  CPS-1 drivers. The CPS-1 sound CPU's Kabuki cipher (`machine/kabuki.*`) is written from the facts MAME's
-  `kabuki.cpp` publishes (Nicola Salmoria); its keys are not here: the port works each out from the player's own ROM.
-- The launcher's look comes from the launcher of [wiiparty-recomp](https://github.com/arelkair/wiiparty-recomp) by
-  arelkair (GPL-3.0-or-later), in `recomp-common/launcher/`.
-- The programs use SDL 3 (zlib), Dear ImGui (MIT) and the Inter font (SIL OFL 1.1); the release archives carry their
-  licenses.
-- The Windows programs make arcade-monitor modes with [Switchres](https://github.com/antonioginer/switchres) (Chris
-  Kennedy, Antonio Giner, Alexandre Wodarczyk, Gil Delescluse; GPL-2.0-or-later), downloaded at build time.
+```sh
+pip install numpy pillow
+```
 
-The repository holds no game data and nothing derived from it.
+运行一键构建脚本（自动调用纯 Python 解包器 [`tools/extract_dd_rom.py`](tools/extract_dd_rom.py) 解析 `doubledr.zip` 的 68k 精灵表、调色板、C-ROM 图块、判定框与 YM2610 ADPCM-A 语音）：
 
-This project is not affiliated with, endorsed by, or sponsored by Capcom or Marvel. *Street Fighter*, *Super Puzzle
-Fighter*, *Super Gem Fighter*, *Pocket Fighter*, *Vampire Savior*, *Vampire Hunter*, *Night Warriors*, *Darkstalkers*, *Mega Man*,
-*Ghouls'n Ghosts*, *Strider*, *Captain Commando*, *The King of Dragons*, *Cyberbots*, *Giga Wing*, *Mars Matrix*, *Battle Circuit*, *Progear*, *Dimahoo*, *1941: Counter Attack*, *19XX: The War Against Destiny* and *1944: The Loop Master* are trademarks of Capcom Co., Ltd.; *X-Men*, *Marvel Super Heroes*,
-*The Punisher* and their characters are trademarks of Marvel Characters, Inc.; *Alien vs. Predator*, *Cadillacs and Dinosaurs*,
-*Warriors of Fate* and *Dungeons & Dragons* are trademarks of their owners; "CPS-1", "CPS-2" and "QSound" are names and trademarks of their
-owners, used here only to say what the programs work with.
+```sh
+python tools/build_dd_roster.py --dd-rom rom/doubledr.zip
+```
+
+执行完成后会在本地自动生成（均在 `.gitignore` 中，不会被提交到 Git）：
+- `work/dd_art/` — 本地解包缓存（14 形态 2,635 帧角色动画 + 318 帧共享特效 + 头像与选人 UI）
+- `assets/fighters/<id>.pack`（12 个 `DDF2` 精灵包）与 `assets/fighters/<id>_voice.pack`（12 个 `JVX1` 语音包）
+- `assets/dd_select.pack`（`DDS1` 选人界面资源包）
+- `games/dino/src/dd_roster_generated.h`（12 角色数据表，与仓库内置版本完全一致）
+
+> 如需重新生成简体中文点阵字库 `recomp-common/cjk_zh.inc`（仓库已自带基于 Fusion Pixel 12px OFL-1.1 生成的版本，通常无需重跑）：
+> ```sh
+> python tools/build_zh_font.py --download
+> ```
+
+---
+
+### 第 3 步：在 Windows 编译 PC 版并启动游玩
+
+Windows 推荐使用 **MSYS2 UCRT64** 工具链（详尽的多平台编译说明也可参阅上游 [`docs/BUILDING.md`](docs/BUILDING.md)）：
+
+#### 3.1 安装 MSYS2 与编译依赖
+1. 安装 [MSYS2](https://www.msys2.org/)，打开 **`MSYS2 UCRT64`** 终端。
+2. 安装编译器、CMake、Ninja、SDL3 与 zlib：
+   ```sh
+   pacman -Syu
+   pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,python,sdl3,zlib} make
+   ```
+
+#### 3.2 首次静态重编译与构建
+在 **MSYS2 UCRT64** 终端进入仓库目录，运行：
+```sh
+make GAME=dino ROM=rom/dino.zip
+```
+（如果你把 `dino` 解压为文件夹 `rom/dino/`，则用 `make GAME=dino ROM=rom/dino`。）
+
+该命令会自动将 `dino` 的 68000 与 Z80 机器码静态翻译为 C++（输出在 `work/dino/gen/`，不入库），并编译生成原生 64 位可执行文件 **`build/dino/dino.exe`**。
+
+后续如果修改了 C++ 代码，增量重编仅需几秒：
+```sh
+ninja -C build/dino dino
+```
+
+#### 3.3 启动游戏（Windows）
+- **跨平台联机启动器（推荐）**：直接双击仓库根目录下的 **[`play_dino_online.bat`](play_dino_online.bat)**
+  - 可一键选择 **双截龙 12 人阵容** 或 **原版恐龙快打 4 人阵容**
+  - 支持 **单人开始**、**创建 2 人房 / 3 人房**（自动生成 6 位房间码并复制到剪贴板）、**输入房间码或局域网 IP 加入房间**
+- **直接启动单机/联机游戏**：双击 **[`play_jimmy_in_dino.bat`](play_jimmy_in_dino.bat)**，游戏中随时按 `Esc` 打开简体中文菜单进入 **`联机`** 页面。
+
+---
+
+### 第 4 步：编译 Android 手机版并与 PC 跨平台联机
+
+Android 版本使用 ARM64 原生 `libdino.so` + SDL3 触屏按键，可在 **Linux 或 Windows WSL2（Ubuntu）** 下编译：
+
+#### 4.1 准备 Android 构建环境
+- 安装 JDK 17、CMake 3.28+、Ninja、Python 3、Rust（用于 `librashader`）
+- 安装 Android SDK（`platforms;android-34`、`build-tools`）与 **Android NDK `27.2.12479018`**，设置 `ANDROID_HOME`
+- 先完成第 2 步（确保 `assets/dd_select.pack` 和 `assets/fighters/*.pack` 已生成）以及一次 `make GAME=dino gen`（生成 `work/dino/gen/` 翻译代码）
+
+#### 4.2 构建纯净无 ROM 的 Android APK 与本地导入包
+```sh
+GAMES=dino tools/release/android.sh
+```
+构建完成后你会得到两个本地产物：
+1. `build/release/CPS2Recomp-android.apk` — **不含任何 ROM 与素材**的纯净安装包（通过 `check_archive.sh` 校验）
+2. `build/android-private/Dino-DD.zip` — 包含你本地 25 个 `.pack` 与 SHA-256 清单的双截龙扩展导入包
+
+#### 4.3 在手机上安装与导入
+1. 通过 `adb install -r build/release/CPS2Recomp-android.apk` 或拷贝 APK 安装到 Android 9+ 手机。
+2. 将你自备的 `dino.zip` 与本地生成的 `Dino-DD.zip` 传到手机存储中，打开 App 首页依次选择导入。
+3. 校验通过后即可直接开玩，并与 Windows PC 版通过六位房间码或同 Wi-Fi 跨平台 2P/3P 联机！
+
+---
+
+### 第 5 步：跨平台联机与自建信令/中继服务（可选）
+
+#### 5.1 联机方式
+- **同局域网直连（零延迟）**：PC 与手机连接同一路由器 Wi-Fi，一方创建 2 人/3 人房，另一方在 **`加入联机房间`** 界面即可自动发现房间，或手动输入房主 IP（例如 `203.0.113.5`）。
+- **异地六位房间码联机**：房主创建房间后界面会自动显示并复制 6 位房间码（例如 `K7Q-M2X`），好友在 PC 或手机端输入即可自动尝试 UDP 直连穿洞，对称 NAT 环境下自动回退 TURN 中继。
+- **阵容一致要求**：联机双方需处于同一阵容模式（同为 **双截龙 12 人** 或同为 **原版 4 人**），房主与加入者可按 `F8` 或在启动器切换。
+
+#### 5.2 自建专属 Cloudflare 信令 + TURN 中继（可选）
+如果你希望使用自己的独立域名提供国内更稳定的异地房间码信令与中继转发，本仓库内置了完整的 Cloudflare Worker 服务端代码（[`online/`](online/)），具体部署与 Cloudflare Calls TURN 密钥配置步骤请参阅 [`online/README.md`](online/README.md)。客户端可通过 `--online-service https://你的域名` 或环境变量 `CPS2RECOMP_ONLINE_SERVICE` 指向自建服务。
+
+---
+
+## 默认键位与 12 角色出招速查
+
+| 按键 | 功能 |
+| :--- | :--- |
+| **`W A S D`** | 八方向移动与九宫格搓招；连按 `D,D` / `A,A` 冲刺跑步 |
+| **`J` / `K` / `L` / `I`** | 轻拳 (A) / 轻脚 (B) / 重拳 (C) / 重脚 (D)；贴身抓取敌人后按任意攻击键触发投掷 |
+| **`Space`** | 跳跃（冲刺中可远跳） |
+| **`Ctrl`（按住）** | 下蹲，配合 `J/K/L/I` 发动蹲姿 4 键攻击与扫堂腿 |
+| **`G` / `H`** | 切换快捷必杀/超必杀 / 一键释放（左下角 3 管能量条，超必杀 `*50` 期间真无敌） |
+| **`F8`** / **`Esc`** | 实时切换 双截龙 12 人 ↔ 原版恐龙快打 4 人 / 打开简体中文暂停与联机菜单 |
+
+- **全 12 名角色完整出招总表与特性说明**：见 [`JIMMY_CROSSOVER_README.md`](JIMMY_CROSSOVER_README.md)
+- **全角色原版技能对照核验记录**：见 [`DD_MOVELIST_REFERENCE.md`](DD_MOVELIST_REFERENCE.md)
+- **68000 Hook 与内存注入接口图谱**：见 [`DINO_HOOK_MAP.md`](DINO_HOOK_MAP.md)
+
+---
+
+## 仓库目录结构
+
+| 路径 | 说明 |
+| :--- | :--- |
+| `games/dino/src/` | 《恐龙快打》原生 C++ 补丁与双截龙 12 角色数据驱动引擎（`jimmy.cpp`、`dd_pack_loader.h`、`dd_roster_types.h`、`dd_roster_generated.h`） |
+| `fighters/*.json` | 全 12 名双截龙角色的声明式动作、判定、物理与语音索引配置 |
+| `tools/extract_dd_rom.py` | 纯 Python Neo Geo `doubledr.zip` 离线解包器（不附带任何素材） |
+| `tools/build_dd_roster.py` | 一键打包全 12 角色精灵包、语音包、选人包与生成 C++ 角色表 |
+| `tools/pack_dd_select.py` | 6×2 角色选择界面资源打包脚本 |
+| `tools/build_zh_font.py` | 基于 SIL OFL-1.1 Fusion Pixel 12px BDF 生成 `recomp-common/cjk_zh.inc` |
+| `tools/dino_pc_launcher.ps1` / `play_dino_online.bat` | Windows 中文图形化跨平台联机启动器 |
+| `tools/verify_dd_suite.py` | 全 12 角色 77 招 + 龙化 + 搓招 + 回滚确定性 fail-closed 自动化测试套件 |
+| `port/` & `recomp-common/` | SDL3 前端、简体中文翻译、内置中文点阵渲染与跨平台回滚联机层 |
+| `android/` | Android ARM64 工程、触屏布局与本地安全资产导入器（`DinoPacks.java`） |
+| `online/` | Cloudflare Workers 房间码信令与 TURN 凭证中继服务 |
+
+---
+
+## 验证与合规自检
+
+提交代码或发布前，可运行以下自动化验证确认 **零违规素材** 且 **确定性回滚 100% 一致**：
+
+```sh
+# 1. 上游合规审计（检查无 ROM/图片/音频/私钥/私网 IP/个人路径，且源码许可证齐全）
+bash tools/audit.sh
+
+# 2. 双截龙全 12 角色 77 招 + 龙化 + 搓招 + 回滚/Run-ahead 确定性回归测试（需本地 ROM）
+python tools/verify_dd_suite.py --mode all
+```
+
+---
+
+## 开源协议与第三方致谢
+
+- 本项目源码遵循 **GNU General Public License v3.0 (`GPL-3.0-only`)**，详见 [`LICENSE`](LICENSE)。
+- 上游静态重编译引擎与联机框架版权归属 Tommy McLeroy 及 [`cps2recomp`](https://github.com/tmcleroy/cps2recomp) 贡献者。
+- 简体中文内置点阵字模来源于开源项目 [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font)（SIL Open Font License 1.1，详见 [`recomp-common/FusionPixel-OFL.txt`](recomp-common/FusionPixel-OFL.txt)）。
+- 完整第三方开源组件与字体声明请参阅 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
+- *Cadillacs and Dinosaurs* 版权归属 Capcom / Xenozoic Tales 权利人；*Double Dragon* 版权归属 Arc System Works / 原权利人。本项目为非商业开源技术研究与兼容层，与上述版权方无任何关联。

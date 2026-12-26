@@ -1,0 +1,242 @@
+{
+  "id": "abobo",
+  "walk_speed_mul": 0.88,
+  "dmg_scale_pct": 116,
+  "throw_action_id": 110,
+  "portrait_bg": [
+    46,
+    22,
+    14,
+    255
+  ],
+  "portrait_border": [
+    255,
+    168,
+    72,
+    255
+  ],
+  "proj_fly_0": {
+    "action_id": 102,
+    "scale": 0.78,
+    "anchor_bottom": true
+  },
+  "proj_fly_1": {
+    "action_id": 101,
+    "scale": 0.76,
+    "anchor_bottom": true
+  },
+  "proj_hit": {
+    "action_id": 105,
+    "scale": 0.85
+  },
+  "voices": [
+    [
+      "t1",
+      0
+    ],
+    [
+      "t1",
+      1
+    ],
+    [
+      [
+        "t1",
+        3
+      ],
+      [
+        "t1",
+        4
+      ]
+    ],
+    [
+      "t1",
+      5
+    ],
+    [
+      "t1",
+      6
+    ],
+    [
+      "t1",
+      7
+    ],
+    [
+      "t1",
+      9
+    ],
+    [
+      "t1",
+      13
+    ],
+    [
+      "t2",
+      56
+    ],
+    [
+      "t1",
+      9
+    ],
+    [
+      [
+        "t1",
+        11
+      ],
+      [
+        "t1",
+        12
+      ]
+    ],
+    [
+      "t1",
+      8
+    ],
+    [
+      [
+        "t1",
+        11
+      ],
+      [
+        "t1",
+        12
+      ]
+    ],
+    [
+      "t1",
+      9
+    ],
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "base_specials": [
+    {
+      "short_name": "HAMMER",
+      "banner": "236+P HAMMER PUNCH!",
+      "action_id": 84,
+      "icon_id": 2,
+      "template": "GROUND_SLAM",
+      "motion": "236+P",
+      "cost_mp": 0,
+      "super_armor": true,
+      "proj_slot": 3,
+      "proj_fire_frame": 5,
+      "proj_speed": 0.0,
+      "proj_spawn_x": 38,
+      "proj_spawn_h": 0,
+      "hit_frames": [
+        4,
+        6
+      ],
+      "base_dmg": 14,
+      "reaction": 6,
+      "vel_x": 3.4,
+      "drag_x": 0.92,
+      "disp_end_age": 18
+    },
+    {
+      "short_name": "HBOMB",
+      "banner": "214+P HYPER BOMB!",
+      "action_id": 97,
+      "icon_id": 6,
+      "template": "CMD_GRAB",
+      "motion": "214+P",
+      "cost_mp": 0,
+      "super_armor": true,
+      "hit_frames": [
+        2,
+        5
+      ],
+      "base_dmg": 42,
+      "reaction": 6,
+      "vel_x": 3.6,
+      "drag_x": 0.94,
+      "vel_h": 3.2,
+      "grav_h": 0.26,
+      "disp_end_age": 26
+    },
+    {
+      "short_name": "SWING",
+      "banner": "63214+P GIANT SWING!",
+      "action_id": 88,
+      "icon_id": 3,
+      "template": "CMD_GRAB",
+      "motion": "63214+P",
+      "cost_mp": 0,
+      "super_armor": true,
+      "max_frame_ticks": 2,
+      "hit_frames": [
+        2,
+        6,
+        10
+      ],
+      "base_dmg": 44,
+      "reaction": 6,
+      "vel_x": 2.4,
+      "drag_x": 0.94,
+      "disp_end_age": 22
+    },
+    {
+      "short_name": "PBOMB",
+      "banner": "236+PP PRESSURE BOMB!",
+      "action_id": 81,
+      "icon_id": 4,
+      "template": "CMD_GRAB",
+      "motion": "236+PP",
+      "cost_mp": 50,
+      "invuln_frames": 28,
+      "super_armor": true,
+      "min_frame_ticks": 2,
+      "max_frame_ticks": 3,
+      "hit_frames": [
+        3,
+        11
+      ],
+      "base_dmg": 78,
+      "reaction": 6,
+      "vel_x": 3.2,
+      "drag_x": 0.93,
+      "vel_h": 0.0,
+      "grav_h": 0.26,
+      "disp_end_age": 32
+    },
+    {
+      "short_name": "GIGA",
+      "banner": "214+PP GROUND SMASH!",
+      "action_id": 82,
+      "icon_id": 5,
+      "template": "GROUND_SLAM",
+      "motion": "214+PP",
+      "cost_mp": 50,
+      "invuln_frames": 34,
+      "super_armor": true,
+      "min_frame_ticks": 1,
+      "max_frame_ticks": 2,
+      "proj_slot": 2,
+      "proj_fire_frame": 22,
+      "proj_speed": 0.0,
+      "proj_spawn_x": 28,
+      "proj_spawn_h": 0,
+      "hit_frames": [
+        10,
+        18,
+        24,
+        30
+      ],
+      "base_dmg": 17,
+      "reaction": 6,
+      "reach_back": -78,
+      "reach_fwd": 96,
+      "h_min": 0,
+      "h_max": 140,
+      "z_half": 40,
+      "vel_x": 1.2,
+      "drag_x": 0.94,
+      "vel_h": 0.0,
+      "grav_h": 0.24,
+      "disp_end_age": 48
+    }
+  ],
+  "dragon_specials": []
+}

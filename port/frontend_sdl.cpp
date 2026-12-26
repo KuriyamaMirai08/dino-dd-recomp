@@ -183,6 +183,30 @@ namespace {
     uint16_t ReadGamepad(SDL_Gamepad *gp, int player) {
         uint16_t pad = 0;
         const bool zoomHeld = ZoomHeld(gp);
+        if (FeatureOn("jimmy_dd")) {
+            if (!zoomHeld) {
+                if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_UP))    pad |= kUp;
+                if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_DOWN))  pad |= kDown;
+                if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_LEFT))  pad |= kLeft;
+                if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) pad |= kRight;
+                const recomp::StickHeld stick = recomp::LeftStickHeld(gp, g_bindings, Table().table, player);
+                if (stick.left)  pad |= kLeft;
+                if (stick.right) pad |= kRight;
+                if (stick.up)    pad |= kUp;
+                if (stick.down)  pad |= kDown;
+                if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) pad |= kKick1; // C: Strong
+                if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER))  pad |= static_cast<uint16_t>(1u << 13); // Cycle Skill (G)
+            }
+            if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_WEST))  pad |= kPunch1; // A: Weak
+            if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_NORTH)) pad |= kPunch3; // B: Medium
+            if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_EAST))  pad |= kKick2;  // D: Heavy
+            if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_SOUTH)) pad |= kPunch2; // Jump (Space)
+            if (SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 10000) pad |= static_cast<uint16_t>(1u << 14); // Quick-Cast (H)
+            if (SDL_GetGamepadAxis(gp, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 10000)  pad |= static_cast<uint16_t>(1u << 15); // Crouch (Ctrl)
+            if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_START)) pad |= kStart;
+            if (SDL_GetGamepadButton(gp, SDL_GAMEPAD_BUTTON_BACK))  pad |= kCoin;
+            return pad;
+        }
         for (int action = 0; action < Table().table.count; action++) {
             const PadInput input = g_bindings.pad[player][action];
             if (zoomHeld && (Shoulder(input.button) || DPad(input.button) || LeftStick(input.axis))) {
@@ -698,6 +722,36 @@ int RunWindowed(Port &port) {
     // it, not the game's until every key is let go (the Enter that sent it is not the game's Start).
     uint64_t openedByT = 0; // (when T opened it: its own letter, if the system sends it as text too, is not the line's)
     bool keysAfterChat = false;
+    bool joinInputActive = false;
+    launcher::LanListener lanListener;
+    auto pasteJoinClipboard = [&]() {
+        char *clip = SDL_GetClipboardText();
+        if (!clip) return;
+        std::string cleaned;
+        for (const char *c = clip; *c && cleaned.size() < 48; c++) {
+            const unsigned char ch = static_cast<unsigned char>(*c);
+            if (std::isalnum(ch) || ch == '-' || ch == '.' || ch == ':') {
+                cleaned += static_cast<char>(ch);
+            }
+        }
+        SDL_free(clip);
+        if (!cleaned.empty()) {
+            if (cleaned.find_first_of(".:") == std::string::npos) {
+                for (char &ch : cleaned) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+            }
+            port.joinDialog.text = cleaned;
+            port.joinDialog.selectedLan = -1;
+            port.joinDialog.error.clear();
+        }
+    };
+    auto submitJoinDialog = [&]() {
+        std::string target = port.joinDialog.text;
+        if (port.joinDialog.selectedLan >= 0 &&
+            port.joinDialog.selectedLan < static_cast<int>(port.joinDialog.lanMatches.size())) {
+            target = port.joinDialog.lanMatches[static_cast<size_t>(port.joinDialog.selectedLan)].address;
+        }
+        port.JoinOnlineFromMenu(target);
+    };
     auto chatOpen = [&](bool open) {
         if (open == port.typing || (open && (!port.net || port.connecting || port.leaving || port.menu.IsOpen()))) {
             return;
@@ -772,12 +826,50 @@ int RunWindowed(Port &port) {
     // (Early frame, the Game page's: the wait for the board's next frame cut short by a press or a release of the
     // players' controls, so the frame that reads it starts at once. The controls as the keys and the gamepads are held,
     // each player's in 16 bits: as they were when the frame before read them, and as they are while it waits)
+    // Unified local keyboard reader shared between normal frame input and Early-Frame low-latency polling (F10)
+    const auto readPlayerKeyboard = [&](const bool *keys, int player, bool zoomHeld, bool captured, bool jimmyKeys) -> uint16_t {
+        if (player == 0 && jimmyKeys) {
+            // Authentic Double Dragon layout for P1 (WASD directions + J/K/L/I attacks + Space Jump + Ctrl Crouch + G/H quick-cast)
+            uint16_t p1 = 0;
+            if (keys[SDL_SCANCODE_W] || (!zoomHeld && keys[SDL_SCANCODE_UP]))    p1 |= kUp;
+            if (keys[SDL_SCANCODE_S] || (!zoomHeld && keys[SDL_SCANCODE_DOWN]))  p1 |= kDown;
+            if (keys[SDL_SCANCODE_A] || (!zoomHeld && keys[SDL_SCANCODE_LEFT]))  p1 |= kLeft;
+            if (keys[SDL_SCANCODE_D] || (!zoomHeld && keys[SDL_SCANCODE_RIGHT])) p1 |= kRight;
+            if (keys[SDL_SCANCODE_J]) p1 |= kPunch1; // A: Weak
+            if (keys[SDL_SCANCODE_K]) p1 |= kPunch3; // B: Medium
+            if (keys[SDL_SCANCODE_L]) p1 |= kKick1;  // C: Strong
+            if (keys[SDL_SCANCODE_I]) p1 |= kKick2;  // D: Heavy
+            if (keys[SDL_SCANCODE_SPACE]) p1 |= kPunch2; // Jump (remapped to Space)
+            if (keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_RCTRL]) p1 |= static_cast<uint16_t>(1u << 15); // Crouch (Ctrl)
+            if (keys[SDL_SCANCODE_G]) p1 |= static_cast<uint16_t>(1u << 13); // Cycle Quick-Cast Skill
+            if (keys[SDL_SCANCODE_H]) p1 |= static_cast<uint16_t>(1u << 14); // One-Button Quick-Cast
+            if (keys[SDL_SCANCODE_1] || keys[SDL_SCANCODE_RETURN] || keys[SDL_SCANCODE_KP_ENTER]) p1 |= kStart;
+            if (keys[SDL_SCANCODE_5]) p1 |= kCoin;
+            if (keys[SDL_SCANCODE_F8]) p1 |= kKick3;
+            return p1;
+        }
+        uint16_t pad = keyboard.Read(keys, player, zoomHeld, captured);
+        if (jimmyKeys && !captured) {
+            // Non-conflicting Start/Coin keys for local 2P (2/6) & 3P (3/7) join-in testing (1P keys untouched)
+            if (player == 1) {
+                if (keys[SDL_SCANCODE_2]) pad |= kStart;
+                if (keys[SDL_SCANCODE_6]) pad |= kCoin;
+            } else if (player == 2) {
+                if (keys[SDL_SCANCODE_3]) pad |= kStart;
+                if (keys[SDL_SCANCODE_7]) pad |= kCoin;
+            }
+        }
+        return pad;
+    };
     const auto controlsHeld = [&]() {
         int keyCount = 0;
         const bool *keys = SDL_GetKeyboardState(&keyCount);
+        const bool shortcutAlt = keyboard.ShortcutAlt(SDL_GetModState());
+        const bool zoomHeld = KeyZoomHeld(keys) && !shortcutAlt;
+        const bool jimmyKeys = FeatureOn("jimmy_dd") && !shortcutAlt && !port.menu.IsOpen();
         uint64_t held = 0;
         for (int player = 0; player < Players() && player < Machine::kMaxPlayers; player++) {
-            uint16_t one = keyboard.Read(keys, player, false, false);
+            uint16_t one = readPlayerKeyboard(keys, player, zoomHeld, false, jimmyKeys);
             if (player < recomp::kBindMaxPlayers && playerPads[player]) {
                 one |= ReadGamepad(playerPads[player], player);
             }
@@ -925,12 +1017,45 @@ int RunWindowed(Port &port) {
     }
     while (running && !port.quit && (port.opt.frames == 0 || port.frame < port.opt.frames)) {
         SDL_Event ev;
-        const bool menuWasOpen = port.menu.IsOpen() || port.leaving;
+        const bool menuWasOpen = port.menu.IsOpen() || port.leaving || port.joinDialog.open;
         const bool viewWasOpen = port.view3d.IsOpen(); // (what closes it is not also a press in the menu under it)
-        idleMouse.Frame(menuWasOpen || crtPicture.IsOpen() || buttonSetup.IsOpen());
+        const bool waitOverlayOpen = port.net && port.connecting && !port.net->Arcade() && !port.menu.Compact();
+        idleMouse.Frame(menuWasOpen || waitOverlayOpen || crtPicture.IsOpen() || buttonSetup.IsOpen());
         syncGamepads();
         if (port.typing && (!port.net || port.connecting)) {
             chatOpen(false); // (the match over, or waited for again)
+        }
+        if (port.joinDialog.open && port.net) {
+            port.CloseJoinDialog();
+        }
+        if (port.joinDialog.open != joinInputActive) {
+            joinInputActive = port.joinDialog.open;
+            if (joinInputActive) {
+                int w = 0, h = 0;
+                SDL_GetWindowSize(window, &w, &h);
+                const SDL_Rect area{w / 4, h / 3, w / 2, h / 8};
+                SDL_SetTextInputArea(window, &area, 0);
+                SDL_StartTextInput(window);
+                lanListener.open();
+                menuBase.clear();
+            } else {
+                SDL_StopTextInput(window);
+                lanListener.close();
+                keysAfterChat = true;
+            }
+        }
+        if (port.joinDialog.open) {
+            port.joinDialog.lanMatches.clear();
+            if (lanListener.open()) {
+                for (const launcher::LanMatch &m : lanListener.matches()) {
+                    if (m.game == GAME_ID && m.protocol == Netplay::kProtocol) {
+                        port.joinDialog.lanMatches.push_back(m);
+                    }
+                }
+            }
+            if (port.joinDialog.selectedLan >= static_cast<int>(port.joinDialog.lanMatches.size())) {
+                port.joinDialog.selectedLan = -1;
+            }
         }
         while (SDL_PollEvent(&ev)) {
             idleMouse.Event(ev);
@@ -953,6 +1078,115 @@ int RunWindowed(Port &port) {
             }
             if (buttonSetup.IsOpen() && buttonSetupEvent(ev)) {
                 continue;
+            }
+            if (port.joinDialog.open) {
+                if (ev.type == SDL_EVENT_QUIT) {
+                    port.KeepPicture();
+                    running = false;
+                    break;
+                }
+                if (ev.type == SDL_EVENT_TEXT_INPUT) {
+                    for (const char *c = ev.text.text; *c && port.joinDialog.text.size() < 48; c++) {
+                        const unsigned char ch = static_cast<unsigned char>(*c);
+                        if (std::isalnum(ch) || ch == '-' || ch == '.' || ch == ':') {
+                            char out = static_cast<char>(ch);
+                            if (port.joinDialog.text.find_first_of(".:") == std::string::npos && ch != '.' && ch != ':') {
+                                out = static_cast<char>(std::toupper(ch));
+                            }
+                            port.joinDialog.text += out;
+                            port.joinDialog.selectedLan = -1;
+                            port.joinDialog.error.clear();
+                        }
+                    }
+                    continue;
+                }
+                if (ev.type == SDL_EVENT_KEY_DOWN) {
+                    const bool ctrl = (ev.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0;
+                    if (ctrl && ev.key.scancode == SDL_SCANCODE_V) {
+                        pasteJoinClipboard();
+                    } else if ((ctrl && ev.key.scancode == SDL_SCANCODE_A) || ev.key.scancode == SDL_SCANCODE_DELETE) {
+                        port.joinDialog.text.clear();
+                        port.joinDialog.selectedLan = -1;
+                        port.joinDialog.error.clear();
+                    } else if (ev.key.scancode == SDL_SCANCODE_BACKSPACE) {
+                        if (!port.joinDialog.text.empty()) {
+                            port.joinDialog.text.pop_back();
+                        }
+                        port.joinDialog.selectedLan = -1;
+                        port.joinDialog.error.clear();
+                    } else if (ev.key.scancode == SDL_SCANCODE_UP) {
+                        const int n = static_cast<int>(port.joinDialog.lanMatches.size());
+                        if (n > 0) {
+                            port.joinDialog.selectedLan = port.joinDialog.selectedLan <= -1 ? n - 1 : port.joinDialog.selectedLan - 1;
+                        }
+                    } else if (ev.key.scancode == SDL_SCANCODE_DOWN) {
+                        const int n = static_cast<int>(port.joinDialog.lanMatches.size());
+                        if (n > 0) {
+                            port.joinDialog.selectedLan = port.joinDialog.selectedLan + 1 >= n ? -1 : port.joinDialog.selectedLan + 1;
+                        }
+                    } else if (ev.key.scancode == SDL_SCANCODE_F8 && !ev.key.repeat &&
+                               std::any_of(TheGame().features.begin(), TheGame().features.end(),
+                                           [](const Feature &f) { return !std::strcmp(f.name, "jimmy_dd"); })) {
+                        SetFeatureValue("jimmy_dd", FeatureOn("jimmy_dd") ? 0 : 1);
+                        port.joinDialog.error.clear();
+                    } else if ((ev.key.scancode == SDL_SCANCODE_RETURN || ev.key.scancode == SDL_SCANCODE_KP_ENTER) && !ev.key.repeat) {
+                        submitJoinDialog();
+                    } else if ((ev.key.scancode == SDL_SCANCODE_ESCAPE || ev.key.scancode == SDL_SCANCODE_AC_BACK) && !ev.key.repeat) {
+                        port.CloseJoinDialog();
+                    }
+                    continue;
+                }
+                if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && ev.button.which != SDL_TOUCH_MOUSEID &&
+                    ev.button.button == SDL_BUTTON_LEFT && menuPlace.w > 0 && menuPlace.h > 0) {
+                    const float density = SDL_GetWindowPixelDensity(window);
+                    float mx = 0, my = 0;
+                    menuPlace.ToMenu(ev.button.x * (density > 0 ? density : 1.0f),
+                                     ev.button.y * (density > 0 ? density : 1.0f), mx, my);
+                    const int hit = port.JoinDialogClick(mx, my);
+                    if (hit == 1) {
+                        submitJoinDialog();
+                    } else if (hit == 2) {
+                        pasteJoinClipboard();
+                    } else if (hit == 3 &&
+                               std::any_of(TheGame().features.begin(), TheGame().features.end(),
+                                           [](const Feature &f) { return !std::strcmp(f.name, "jimmy_dd"); })) {
+                        SetFeatureValue("jimmy_dd", FeatureOn("jimmy_dd") ? 0 : 1);
+                        port.joinDialog.error.clear();
+                    } else if (hit == 4) {
+                        port.CloseJoinDialog();
+                    } else if (hit >= 100 && static_cast<size_t>(hit - 100) < port.joinDialog.lanMatches.size()) {
+                        port.joinDialog.selectedLan = hit - 100;
+                        submitJoinDialog();
+                    }
+                    continue;
+                }
+                if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && ev.button.which != SDL_TOUCH_MOUSEID &&
+                    ev.button.button == SDL_BUTTON_RIGHT) {
+                    port.CloseJoinDialog();
+                    continue;
+                }
+                continue;
+            }
+            if (waitOverlayOpen) {
+                if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.scancode == SDL_SCANCODE_C) {
+                    port.CopyRoomCodeNow();
+                    continue;
+                }
+                if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && ev.button.which != SDL_TOUCH_MOUSEID &&
+                    ev.button.button == SDL_BUTTON_LEFT && menuPlace.w > 0 && menuPlace.h > 0) {
+                    const float density = SDL_GetWindowPixelDensity(window);
+                    float mx = 0, my = 0;
+                    menuPlace.ToMenu(ev.button.x * (density > 0 ? density : 1.0f),
+                                     ev.button.y * (density > 0 ? density : 1.0f), mx, my);
+                    const int hit = port.ConnectingOverlayClick(mx, my);
+                    if (hit == 1) {
+                        port.CopyRoomCodeNow();
+                        continue;
+                    } else if (hit == 2) {
+                        port.LeaveOnline();
+                        continue;
+                    }
+                }
             }
             if (port.typing && ev.type == SDL_EVENT_TEXT_INPUT) {
                 if (openedByT && SDL_GetTicks() - openedByT < 250 && (!strcmp(ev.text.text, "t") || !strcmp(ev.text.text, "T"))) {
@@ -1261,11 +1495,12 @@ int RunWindowed(Port &port) {
                 keysAfterChat = std::any_of(keys, keys + keyCount, [](bool down) { return down; });
             }
             keys = keyboard.Poll(keys, keyCount);
-            const bool captured = port.typing || keysAfterChat;
+            const bool captured = port.typing || keysAfterChat || port.joinDialog.open;
             const bool shortcutAlt = keyboard.ShortcutAlt(SDL_GetModState());
             const bool zoomHeld = KeyZoomHeld(keys) && !shortcutAlt;
+            const bool jimmyKeys = FeatureOn("jimmy_dd") && !captured && !shortcutAlt && !port.menu.IsOpen();
             for (int player = 0; player < Players(); player++) {
-                pads[player] |= keyboard.Read(keys, player, zoomHeld, captured);
+                pads[player] |= readPlayerKeyboard(keys, player, zoomHeld, captured, jimmyKeys);
             }
             port.service = !captured && !shortcutAlt && keys[SDL_SCANCODE_9] && !KeyBound(SDL_SCANCODE_9);
             bool hurry = multi && keys[SDL_SCANCODE_F] && !KeyBound(SDL_SCANCODE_F);
@@ -1577,7 +1812,7 @@ int RunWindowed(Port &port) {
                 menuDirty = true;
             }
         }
-        touch.Layout(width, height, where);
+        touch.Layout(width, height, where, FeatureOn("jimmy_dd") && !port.menu.IsOpen());
         int touchWidth = 0, touchHeight = 0;
         if (touch.TakePicture(touchPicture, touchWidth, touchHeight)) {
             touchKeptWidth = touchWidth;
@@ -1713,6 +1948,20 @@ int RunWindowed(Port &port) {
             Arcade().Menu();
             continue;
         }
+        if (port.joinDialog.open && !port.net) {
+            onlinePads.Clear();
+            if (menuBase.empty()) {
+                port.MenuPicture(menuBase, menuWidth, menuHeight, menuWantWidth, menuWantHeight);
+            }
+            menuPicture = menuBase;
+            port.DrawJoinDialog(menuPicture.data(), static_cast<int>(menuWidth), static_cast<int>(menuHeight));
+            presenter.Show(menuPicture.data(), static_cast<int>(menuWidth), static_cast<int>(menuHeight), menuWhere, nullptr, false);
+            menuPlace = {menuWhere.x, menuWhere.y, menuWhere.w, menuWhere.h, static_cast<int>(menuWidth), static_cast<int>(menuHeight)};
+            SDL_Delay(8);
+            nextFrame = SDL_GetTicksNS();
+            Arcade().Menu();
+            continue;
+        }
         if (port.menu.IsOpen() && !port.net) {
             onlinePads.Clear();
             // View in 3D, in the menu's place while it is open
@@ -1780,7 +2029,9 @@ int RunWindowed(Port &port) {
         again = false;
         const bool ran = redone ? port.EarlyAgain() : port.Tick();
         if (redone && ran) {
-            controlsRead = EarlyAmendedAll(controlsBefore, controlsRead, controlsHeld());
+            controlsRead = FeatureOn("jimmy_dd")
+                               ? EarlyAmendedAll<EarlyAmendedJimmy>(controlsBefore, controlsRead, controlsHeld())
+                               : EarlyAmendedAll(controlsBefore, controlsRead, controlsHeld());
         }
         if (redone && (!ran || settles)) {
             port.EarlySettle(); // (nothing to run again for after all; or the board has read the controls by now)
@@ -1936,6 +2187,17 @@ int RunWindowed(Port &port) {
                 }
             }
         }
+        if (!drawn && port.net && port.connecting && !port.net->Arcade() && !port.menu.Compact()) {
+            if (menuBase.empty()) {
+                port.MenuPicture(menuBase, menuWidth, menuHeight, menuWantWidth, menuWantHeight);
+            }
+            menuPicture.assign(static_cast<size_t>(menuWidth) * menuHeight, 0xFF160E0Au);
+            port.DrawConnectingOverlay(menuPicture.data(), static_cast<int>(menuWidth), static_cast<int>(menuHeight));
+            handedAt = NowNs();
+            presenter.Show(menuPicture.data(), static_cast<int>(menuWidth), static_cast<int>(menuHeight), menuWhere, nullptr, false);
+            menuPlace = {menuWhere.x, menuWhere.y, menuWhere.w, menuWhere.h, static_cast<int>(menuWidth), static_cast<int>(menuHeight)};
+            drawn = true;
+        }
         if (!drawn && port.gpuWanted && presenter.UsesGpu() && !presenter.Shaded() && !turned && !port.FramedColumns() && !port.OnlineUnseen()) {
             if (port.gpuPicture.Device() != presenter.Device()) {
                 port.gpuPicture.Close();
@@ -2015,7 +2277,9 @@ int RunWindowed(Port &port) {
                         const bool due = at >= earliest;
                         if (due || port.early.pending) {
                             SDL_PumpEvents(); // (the keys' and the gamepads' state brought up to now; their events wait for the loop)
-                            const EarlyStep step = EarlyLook(controlsBefore, controlsRead, controlsHeld(), port.early.pending, due, port.EarlyMay());
+                            const EarlyStep step = FeatureOn("jimmy_dd")
+                                                       ? EarlyLook<EarlyAmendedJimmy>(controlsBefore, controlsRead, controlsHeld(), port.early.pending, due, port.EarlyMay())
+                                                       : EarlyLook(controlsBefore, controlsRead, controlsHeld(), port.early.pending, due, port.EarlyMay());
                             if (step == EarlyStep::Again) {
                                 again = true;
                                 settles = due;

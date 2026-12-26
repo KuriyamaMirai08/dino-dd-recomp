@@ -1,0 +1,228 @@
+{
+  "id": "dulton",
+  "walk_speed_mul": 0.98,
+  "dmg_scale_pct": 104,
+  "throw_action_id": 110,
+  "portrait_bg": [
+    16,
+    38,
+    22,
+    255
+  ],
+  "portrait_border": [
+    96,
+    240,
+    128,
+    255
+  ],
+  "proj_fly_0": {
+    "action_id": 20,
+    "scale": 0.85
+  },
+  "proj_fly_1": {
+    "action_id": 2,
+    "scale": 0.78
+  },
+  "proj_hit": {
+    "action_id": 5,
+    "scale": 0.75
+  },
+  "voices": [
+    [
+      "t1",
+      82
+    ],
+    [
+      "t1",
+      83
+    ],
+    [
+      "t1",
+      84
+    ],
+    [
+      "t1",
+      85
+    ],
+    [
+      "t1",
+      86
+    ],
+    [
+      "t1",
+      87
+    ],
+    [
+      "t1",
+      85
+    ],
+    [
+      "t1",
+      94
+    ],
+    [
+      "t2",
+      66
+    ],
+    [
+      "t1",
+      92
+    ],
+    [
+      "t1",
+      90
+    ],
+    [
+      "t1",
+      93
+    ],
+    [
+      "t1",
+      91
+    ],
+    [
+      "t1",
+      91
+    ],
+    [
+      "t1",
+      93
+    ],
+    null,
+    null,
+    null,
+    null
+  ],
+  "base_specials": [
+    {
+      "short_name": "PBLAST",
+      "banner": "236+P OTOKO KIAIDAN!",
+      "action_id": 85,
+      "icon_id": 0,
+      "template": "PROJECTILE",
+      "motion": "236+P",
+      "cost_mp": 0,
+      "min_frame_ticks": 2,
+      "max_frame_ticks": 2,
+      "proj_slot": 0,
+      "proj_style": 6,
+      "proj_fire_frame": 14,
+      "proj_speed": 6.0,
+      "proj_spawn_x": 32,
+      "proj_spawn_h": 44,
+      "base_dmg": 16,
+      "reaction": 4
+    },
+    {
+      "short_name": "PRIDE",
+      "banner": "214+P OTOKO PRIDE!",
+      "action_ids": [
+        88,
+        42
+      ],
+      "icon_id": 1,
+      "template": "DASH_RUSH",
+      "motion": "214+P",
+      "cost_mp": 0,
+      "min_frame_ticks": 2,
+      "max_frame_ticks": 3,
+      "hit_frames": [
+        1,
+        3,
+        5,
+        9,
+        12
+      ],
+      "base_dmg": 9,
+      "reaction": 6,
+      "vel_x": 4.2,
+      "drag_x": 0.975,
+      "vel_h": 4.8,
+      "grav_h": 0.28,
+      "launch_frame": 8,
+      "launch_voice_slot": 14,
+      "disp_end_age": 38
+    },
+    {
+      "short_name": "JUNK",
+      "banner": "236+K JUNK CRASH!",
+      "action_id": 96,
+      "icon_id": 8,
+      "template": "CMD_GRAB",
+      "motion": "236+K",
+      "cost_mp": 0,
+      "super_armor": true,
+      "hit_frames": [
+        2,
+        5
+      ],
+      "base_dmg": 40,
+      "reaction": 6,
+      "vel_x": 6.6,
+      "drag_x": 0.965,
+      "vel_h": 0.0,
+      "disp_end_age": 26
+    },
+    {
+      "short_name": "NUKE",
+      "banner": "236+PP JOUNETSUDAN!",
+      "action_id": 81,
+      "icon_id": 9,
+      "template": "PROJECTILE",
+      "motion": "236+PP",
+      "cost_mp": 50,
+      "invuln_frames": 28,
+      "min_frame_ticks": 1,
+      "max_frame_ticks": 2,
+      "proj_slot": 2,
+      "proj_fire_frame": 22,
+      "proj_speed": 6.6,
+      "proj_spawn_x": 36,
+      "proj_spawn_h": 46,
+      "base_dmg": 28,
+      "reaction": 6,
+      "super_armor": true
+    },
+    {
+      "short_name": "BRAGE",
+      "banner": "214+PP BURNING FIRE!",
+      "action_ids": [
+        {
+          "action_id": 91,
+          "frame_slice": [
+            0,
+            25
+          ]
+        },
+        {
+          "action_id": 92
+        }
+      ],
+      "icon_id": 4,
+      "template": "DASH_RUSH",
+      "motion": "214+PP",
+      "cost_mp": 50,
+      "invuln_frames": 32,
+      "min_frame_ticks": 1,
+      "max_frame_ticks": 2,
+      "hit_frames": [
+        4,
+        10,
+        16,
+        22,
+        27
+      ],
+      "base_dmg": 17,
+      "reaction": 6,
+      "vel_x": 5.2,
+      "drag_x": 0.98,
+      "vel_h": 5.2,
+      "grav_h": 0.28,
+      "launch_frame": 25,
+      "launch_voice_slot": 14,
+      "disp_end_age": 62,
+      "super_armor": true
+    }
+  ],
+  "dragon_specials": []
+}

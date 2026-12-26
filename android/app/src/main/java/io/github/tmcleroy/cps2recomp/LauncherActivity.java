@@ -218,6 +218,10 @@ public class LauncherActivity extends SDLActivity {
         }
     }
 
+    private void notifyImport(String message) {
+        runOnUiThread(() -> android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show());
+    }
+
     // A document copied into a folder by its own name; its path there, or null
     private String copy(Uri uri, String folder) {
         String name = null;
@@ -231,7 +235,20 @@ public class LauncherActivity extends SDLActivity {
         if (name == null || name.isEmpty()) {
             name = uri.getLastPathSegment();
         }
+        if (name == null || name.isEmpty()) return null;
         name = new File(name).getName();  // (never a path)
+        if ("Dino-DD.zip".equalsIgnoreCase(name)) {
+            // Imported separately from ROM sets. Do not give this archive to the ROM scanner.
+            try (InputStream in = getContentResolver().openInputStream(uri);
+                 InputStream manifest = getAssets().open("dino-dd.sha256")) {
+                DinoPacks.install(getFilesDir(), in, manifest);
+                notifyImport("已安装扩展角色包。请在游戏设置中开启 Double Dragon Roster。");
+            } catch (Exception e) {
+                Log.w("cps2recomp", "Dino pack import", e);
+                notifyImport("角色包导入失败，请使用与此版本匹配的 Dino-DD.zip。");
+            }
+            return null;
+        }
         File to = new File(folder, name);
         File partial = new File(folder, name + ".part");
         try (InputStream in = getContentResolver().openInputStream(uri); OutputStream out = new FileOutputStream(partial)) {

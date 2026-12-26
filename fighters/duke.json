@@ -1,0 +1,253 @@
+{
+  "id": "duke",
+  "walk_speed_mul": 1.06,
+  "dmg_scale_pct": 108,
+  "throw_action_id": 110,
+  "portrait_bg": [
+    16,
+    26,
+    36,
+    255
+  ],
+  "portrait_border": [
+    74,
+    244,
+    178,
+    255
+  ],
+  "proj_fly_0": {
+    "action_id": 110,
+    "scale": 0.82,
+    "anchor_bottom": true,
+    "loop": false
+  },
+  "proj_fly_1": {
+    "action_id": 110,
+    "scale": 0.85,
+    "anchor_bottom": true,
+    "loop": false
+  },
+  "proj_hit": {
+    "action_id": 105,
+    "scale": 0.85
+  },
+  "voices": [
+    [
+      "t1",
+      70
+    ],
+    [
+      "t1",
+      71
+    ],
+    [
+      [
+        "t1",
+        72
+      ],
+      [
+        "t1",
+        73
+      ]
+    ],
+    [
+      "t1",
+      74
+    ],
+    [
+      "t1",
+      75
+    ],
+    [
+      "t1",
+      77
+    ],
+    [
+      "t1",
+      75
+    ],
+    [
+      "t1",
+      81
+    ],
+    [
+      "t2",
+      69
+    ],
+    [
+      "t1",
+      78
+    ],
+    [
+      "t1",
+      75
+    ],
+    [
+      "t1",
+      79
+    ],
+    [
+      "t1",
+      77
+    ],
+    [
+      "t1",
+      77
+    ],
+    [
+      "t1",
+      77
+    ],
+    null,
+    null,
+    null,
+    null
+  ],
+  "base_specials": [
+    {
+      "short_name": "MOUKO",
+      "banner": "236+P MOUKO RESSHOUDA!",
+      "action_id": 81,
+      "icon_id": 1,
+      "template": "DASH_RUSH",
+      "motion": "236+P",
+      "cost_mp": 0,
+      "min_frame_ticks": 1,
+      "max_frame_ticks": 2,
+      "hit_frames": [
+        4,
+        10,
+        16,
+        22
+      ],
+      "base_dmg": 9,
+      "reaction": 6,
+      "vel_x": 7.2,
+      "drag_x": 0.975,
+      "disp_end_age": 48
+    },
+    {
+      "short_name": "CHOGEK",
+      "banner": "22+P CHOUGEKI HASHOU!",
+      "action_ids": [
+        88,
+        89,
+        94
+      ],
+      "icon_id": 2,
+      "template": "TELEPORT",
+      "motion": "22+P",
+      "cost_mp": 0,
+      "invuln_frames": 22,
+      "min_frame_ticks": 2,
+      "max_frame_ticks": 3,
+      "proj_slot": 3,
+      "proj_style": 3,
+      "base_dmg": 32,
+      "reaction": 6
+    },
+    {
+      "short_name": "HISHOU",
+      "banner": "214+K HISOU KYAKU!",
+      "action_id": 86,
+      "icon_id": 3,
+      "template": "SPIN_AIR",
+      "motion": "214+K",
+      "cost_mp": 0,
+      "air_ok": true,
+      "max_frame_ticks": 3,
+      "hit_frames": [
+        3,
+        6,
+        9,
+        12
+      ],
+      "base_dmg": 10,
+      "reaction": 6,
+      "vel_x": 6.4,
+      "drag_x": 0.98,
+      "vel_h": -4.8,
+      "grav_h": 0.14,
+      "launch_frame": 3,
+      "disp_end_age": 38,
+      "hover_min_h": 0
+    },
+    {
+      "short_name": "GOKUEN",
+      "banner": "236+PP MOUKO GOKUENHA!",
+      "action_id": 82,
+      "icon_id": 4,
+      "template": "DASH_RUSH",
+      "motion": "236+PP",
+      "cost_mp": 50,
+      "invuln_frames": 28,
+      "max_frame_ticks": 3,
+      "hit_frames": [
+        3,
+        7,
+        11,
+        15
+      ],
+      "base_dmg": 20,
+      "reaction": 6,
+      "vel_x": 7.8,
+      "drag_x": 0.982,
+      "disp_end_age": 42,
+      "super_armor": true
+    },
+    {
+      "short_name": "TENSHO",
+      "banner": "623+KK HOUOU TENSHOU!",
+      "action_id": 84,
+      "icon_id": 7,
+      "template": "DP_RISING",
+      "motion": "623+KK",
+      "cost_mp": 50,
+      "invuln_frames": 28,
+      "max_frame_ticks": 3,
+      "hit_frames": [
+        2,
+        6,
+        10,
+        14
+      ],
+      "base_dmg": 20,
+      "reaction": 6,
+      "vel_x": 5.4,
+      "drag_x": 0.965,
+      "vel_h": 7.4,
+      "grav_h": 0.3,
+      "disp_end_age": 40,
+      "super_armor": true
+    },
+    {
+      "short_name": "CHIZAN",
+      "banner": "214+KK HOUOU CHIZAN!",
+      "action_id": 87,
+      "icon_id": 8,
+      "template": "SPIN_AIR",
+      "motion": "214+KK",
+      "cost_mp": 50,
+      "invuln_frames": 28,
+      "air_ok": true,
+      "max_frame_ticks": 3,
+      "hit_frames": [
+        3,
+        6,
+        9,
+        12
+      ],
+      "base_dmg": 20,
+      "reaction": 6,
+      "vel_x": 7.2,
+      "drag_x": 0.98,
+      "vel_h": -5.2,
+      "grav_h": 0.14,
+      "launch_frame": 3,
+      "disp_end_age": 40,
+      "hover_min_h": 0,
+      "super_armor": true
+    }
+  ],
+  "dragon_specials": []
+}

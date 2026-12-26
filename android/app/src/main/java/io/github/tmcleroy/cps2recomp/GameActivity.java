@@ -38,7 +38,11 @@ public class GameActivity extends SDLActivity {
         // (port/android.cpp reads these before anything else)
         Intent intent = getIntent();
         try {
+            if (intent.getBooleanExtra("dino.zh", false)) Os.setenv("RECOMP_LANGUAGE", "zh-CN", true);
             Os.setenv("RECOMP_FOLDER", text(intent.getStringExtra(EXTRA_FOLDER)), true);
+            if ("dino".equals(intent.getStringExtra(EXTRA_LIBRARY))) {
+                Os.setenv("DINO_PACK_HOME", new File(getFilesDir(), "dino-dd").getPath(), true);
+            }
             Os.setenv("RECOMP_LOG", text(intent.getStringExtra(EXTRA_LOG)), true);
             Os.setenv("CPS2RECOMP_SHADERS", unpackShaders().getPath(), true);
             // (the sound device's own block size, frames: the game asks AAudio for a whole number of them,
@@ -62,6 +66,8 @@ public class GameActivity extends SDLActivity {
             PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
             File done = new File(shaders, ".unpacked-" + info.lastUpdateTime);
             if (!done.exists()) {
+                String[] presets = getAssets().list("shaders");
+                if (presets == null || presets.length == 0) return shaders;
                 deleteAll(shaders);
                 unpack("shaders", shaders);
                 done.createNewFile();

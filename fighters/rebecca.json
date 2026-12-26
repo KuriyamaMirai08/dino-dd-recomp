@@ -1,0 +1,216 @@
+{
+  "id": "rebecca",
+  "walk_speed_mul": 1.08,
+  "dmg_scale_pct": 96,
+  "throw_action_id": 110,
+  "portrait_bg": [
+    48,
+    16,
+    22,
+    255
+  ],
+  "portrait_border": [
+    255,
+    118,
+    92,
+    255
+  ],
+  "proj_fly_0": {
+    "action_id": 8,
+    "scale": 0.85
+  },
+  "proj_fly_1": {
+    "action_id": 84,
+    "scale": 0.78
+  },
+  "proj_fly_2": {
+    "action_id": 13,
+    "scale": 0.85,
+    "loop": true
+  },
+  "proj_hit": {
+    "action_id": 11,
+    "scale": 0.85
+  },
+  "voices": [
+    [
+      "t2",
+      29
+    ],
+    [
+      "t2",
+      30
+    ],
+    [
+      [
+        "t2",
+        31
+      ],
+      [
+        "t2",
+        94
+      ]
+    ],
+    [
+      "t2",
+      35
+    ],
+    [
+      "t2",
+      36
+    ],
+    [
+      "t2",
+      37
+    ],
+    [
+      "t2",
+      36
+    ],
+    [
+      "t2",
+      42
+    ],
+    [
+      "t2",
+      77
+    ],
+    [
+      "t2",
+      41
+    ],
+    [
+      "t2",
+      41
+    ],
+    [
+      "t2",
+      40
+    ],
+    [
+      "t2",
+      38
+    ],
+    [
+      "t2",
+      37
+    ],
+    null,
+    null,
+    null,
+    null,
+    null
+  ],
+  "base_specials": [
+    {
+      "short_name": "KOUJIN",
+      "banner": "236+P KOUJIN KEN!",
+      "action_id": 84,
+      "icon_id": 0,
+      "template": "PROJECTILE",
+      "motion": "236+P",
+      "cost_mp": 0,
+      "proj_slot": 0,
+      "proj_fire_frame": 3,
+      "proj_speed": 6.2,
+      "proj_spawn_x": 28,
+      "proj_spawn_h": 42,
+      "base_dmg": 26,
+      "reaction": 4
+    },
+    {
+      "short_name": "AIRKJN",
+      "banner": "214+P AIR KOUJIN KEN!",
+      "action_id": 88,
+      "icon_id": 6,
+      "template": "PROJECTILE",
+      "motion": "214+P",
+      "cost_mp": 0,
+      "air_ok": true,
+      "proj_slot": 4,
+      "proj_fire_frame": 2,
+      "proj_speed": 5.2,
+      "proj_spawn_x": 24,
+      "proj_spawn_h": 48,
+      "proj_diag_vy": 24,
+      "vel_x": -1.2,
+      "vel_h": 3.2,
+      "grav_h": 0.24,
+      "base_dmg": 26,
+      "reaction": 4
+    },
+    {
+      "short_name": "HICHOU",
+      "banner": "623+P HICHOU ZAN!",
+      "action_id": 92,
+      "icon_id": 2,
+      "template": "DP_RISING",
+      "motion": "623+P",
+      "cost_mp": 0,
+      "invuln_frames": 18,
+      "hit_frames": [
+        2,
+        4,
+        6
+      ],
+      "base_dmg": 13,
+      "reaction": 6,
+      "vel_x": 4.2,
+      "drag_x": 0.96,
+      "vel_h": 6.4,
+      "grav_h": 0.32,
+      "disp_end_age": 28
+    },
+    {
+      "short_name": "KOCHOU",
+      "banner": "236+PP KOCHOU REPPUU!",
+      "action_id": 81,
+      "icon_id": 9,
+      "template": "PROJECTILE",
+      "motion": "236+PP",
+      "cost_mp": 50,
+      "invuln_frames": 24,
+      "air_ok": true,
+      "proj_slot": 2,
+      "proj_fire_frame": 2,
+      "proj_speed": 6.4,
+      "proj_spawn_x": 34,
+      "proj_spawn_h": 46,
+      "base_dmg": 28,
+      "reaction": 6,
+      "super_armor": true
+    },
+    {
+      "short_name": "OUGI",
+      "banner": "214+PP OUGI HICHOU MAI!",
+      "action_ids": [
+        97,
+        98
+      ],
+      "icon_id": 4,
+      "template": "DASH_RUSH",
+      "motion": "214+PP",
+      "cost_mp": 50,
+      "invuln_frames": 32,
+      "min_frame_ticks": 1,
+      "max_frame_ticks": 2,
+      "hit_frames": [
+        4,
+        10,
+        16,
+        22,
+        29
+      ],
+      "base_dmg": 17,
+      "reaction": 6,
+      "vel_x": 5.2,
+      "drag_x": 0.98,
+      "vel_h": 5.6,
+      "grav_h": 0.34,
+      "launch_frame": 26,
+      "disp_end_age": 58,
+      "super_armor": true
+    }
+  ],
+  "dragon_specials": []
+}

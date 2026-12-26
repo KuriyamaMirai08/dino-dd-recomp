@@ -24,6 +24,7 @@
 // AD28 over AD29, each an even column's and an odd's: a text tile's number reaches only the board's graphics), in
 // palette 1E, made the third's in green.
 #include "four.h"
+#include "jimmy.h"
 
 #include <algorithm>
 #include <vector>
@@ -181,10 +182,14 @@ namespace {
                Ram32(o + 0x40) == At(0x093C82) && Ram16(o + 0x58) == (kFourth & 0xFFFF);
     }
     bool ListBegunFour(M68K &c) { // 013FB0, the object list begun
+        dino::jimmy::OnObjListBegin();
         SetRam8(kMarkDrawn, 0);
         return false;
     }
     bool DrawBeforeFour(M68K &c) { // 01405A (bsr 0141F8; A0 the object)
+        if (dino::jimmy::OnObjDrawBefore(c)) {
+            return true;
+        }
         if (!g_four) {
             return false;
         }

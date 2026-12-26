@@ -41,7 +41,9 @@ namespace {
             return false; // (a game's Advanced options: set once, on its page in the launcher)
         }
         if (category == "Online") {
-            return name == "online_first_to" || name == "online_side"; // (beside Host a match; the rest: the launcher and the match's menu)
+            return name == "online_match_players" || name == "online_host_delay" || name == "online_unlisted" ||
+                   name == "online_ping" || name == "online_stats" || name == "online_link_rtt" ||
+                   name == "online_delay" || name == "online_first_to" || name == "online_side";
         }
         for (const char *one : {"socd", "slowdown", "hidden_characters", "skip_intro", "keyboard_only", "right_stick_click", "export_svg", "window_size",
                                 "display_vsync", "display_borderless", "display_drawn", "video_size", "video_replay", "scene_clip_length",
@@ -63,6 +65,7 @@ namespace {
             "free_play", "run_ahead", "early_frame", "one_frame_less", "rewind", "rewind_countdown", "practice_point", "rapid_fire",                                   // Game
             "display_shader", "display_shape", "display_scaling", "overlay_opacity", "custom_colours", "widescreen_walls", "input_lag", "fps_counter", "frame_time_graph", "speedrun_timer", // Display
             "cpsplus_soundtrack", "cpsplus_volume", "custom_soundtrack", "custom_soundtrack_volume", "mono_sound", "sound_filter",                                                                  // Sound
+            "online_match_players", "online_host_delay", "online_unlisted", "online_ping", "online_stats", "online_link_rtt", "online_delay", "online_first_to", "online_side", // Online
             "hit_boxes", "frame_data", "frame_meter", "input_display", "damage_readout", "health_refill", "gauge_refill",
             "restart_at", "frame_log",                                                                            // Training
         };

@@ -497,6 +497,8 @@ launcher::Description describe_game(const GameInfo& game) {
 #ifdef __ANDROID__
         intro += " ";
         intro += Tr("The set is copied into the app's folder.");
+        if (std::string_view(game.id) == "dino")
+            intro += "\n\nFor the extra roster, also select Dino-DD.zip in Add ROM sets. Enable Double Dragon Roster on every device before joining.";
         intro += "\n\n";
         intro += Tr("Open the menu with Back, the Menu button on screen, the left stick button or Start and Select together.");
 #else
@@ -753,6 +755,13 @@ const launcher::Collection& launcher::describe_collection() {
                   "opens the in-game menu.";
         c.find_title = "Add your sets";
         c.find_detail = "Choose the ROM sets, as many as you like at once, by the set's name (sfa2u.zip, sfa2u.7z or sfa2u.rar, say). Each goes to its game.";
+        if (std::size(kGames) == 1 && std::string_view(kGames[0].id) == "dino") {
+            c.subtitle = "Dino Mobile  /  1-3 players";
+            c.intro = "Select dino.zip and the optional Dino-DD.zip together. For the extra fighters, turn on Double Dragon Roster on each device.\n\n"
+                      "For a private match, choose 2 or 3 players before hosting. Share the room code with one player per device.";
+            c.find_title = "Add Dino files";
+            c.find_detail = "Choose dino.zip and, for the extra roster, Dino-DD.zip. Keep both archives zipped.";
+        }
 #else
         c.intro = "Each game needs your own copy of it: its arcade ROM set (a CPS-2 game's with its key file). Show the launcher the folder you keep them in, "
                   "or drop a set (or the folder) on this window. The sets stay where they are: the launcher only reads them.\n\n"

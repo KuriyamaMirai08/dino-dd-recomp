@@ -4,6 +4,11 @@ build/
 /work
 # never commit game data or anything derived from it
 rom/
+assets/fighters/
+assets/*.pack
+assets/private/
+reports/
+HANDOFF_GEMINI.md
 *.zip
 *.key
 *.state

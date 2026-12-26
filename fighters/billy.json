@@ -1,0 +1,300 @@
+{
+  "id": "billy",
+  "dragon_folder": "dragon_billy",
+  "walk_speed_mul": 1.0,
+  "dmg_scale_pct": 100,
+  "portrait_bg": [
+    14,
+    24,
+    58,
+    255
+  ],
+  "portrait_border": [
+    72,
+    196,
+    255,
+    255
+  ],
+  "proj_fly_0": {
+    "action_id": 51,
+    "scale": 0.8
+  },
+  "proj_fly_1": {
+    "action_id": 57,
+    "scale": 0.85
+  },
+  "proj_hit": {
+    "action_id": 53,
+    "scale": 0.8
+  },
+  "voices": [
+    [
+      "t1",
+      28
+    ],
+    [
+      "t1",
+      29
+    ],
+    [
+      "t1",
+      30
+    ],
+    [
+      "t1",
+      31
+    ],
+    [
+      "t1",
+      32
+    ],
+    [
+      "t1",
+      33
+    ],
+    [
+      "t1",
+      31
+    ],
+    [
+      "t1",
+      44
+    ],
+    [
+      "t2",
+      60
+    ],
+    [
+      "t1",
+      38
+    ],
+    [
+      "t1",
+      40
+    ],
+    [
+      "t1",
+      36
+    ],
+    [
+      "t1",
+      34
+    ],
+    [
+      "t1",
+      43
+    ],
+    null,
+    [
+      "t1",
+      39
+    ],
+    [
+      "t1",
+      41
+    ],
+    [
+      "t1",
+      42
+    ],
+    [
+      "t1",
+      37
+    ]
+  ],
+  "base_specials": [
+    {
+      "short_name": "SOUSYU",
+      "banner": "236+P SO-SYU-GA!",
+      "action_id": 85,
+      "icon_id": 1,
+      "template": "DASH_RUSH",
+      "motion": "236+P",
+      "cost_mp": 0,
+      "hit_frames": [
+        2,
+        4,
+        6
+      ],
+      "base_dmg": 12,
+      "reaction": 6,
+      "vel_x": 6.0,
+      "drag_x": 0.965,
+      "vel_h": 1.4,
+      "grav_h": 0.18,
+      "disp_end_age": 24
+    },
+    {
+      "short_name": "REKKUU",
+      "banner": "623+P REKKUU-HA!",
+      "action_id": 89,
+      "icon_id": 2,
+      "template": "DP_RISING",
+      "motion": "623+P",
+      "cost_mp": 0,
+      "invuln_frames": 18,
+      "hit_frames": [
+        1,
+        3
+      ],
+      "base_dmg": 18,
+      "reaction": 6,
+      "vel_x": 3.5,
+      "drag_x": 0.96,
+      "vel_h": 6.2,
+      "grav_h": 0.34,
+      "disp_end_age": 26
+    },
+    {
+      "short_name": "RYUBI",
+      "banner": "214+K RYU-BI-SEN!",
+      "action_id": 38,
+      "icon_id": 3,
+      "template": "SPIN_AIR",
+      "motion": "214+K",
+      "cost_mp": 0,
+      "air_ok": true,
+      "hit_frames": [
+        2,
+        4,
+        6
+      ],
+      "base_dmg": 11,
+      "reaction": 4,
+      "vel_x": 5.6,
+      "drag_x": 0.985,
+      "vel_h": 2.6,
+      "grav_h": 0.14,
+      "disp_end_age": 30,
+      "hover_min_h": 10
+    },
+    {
+      "short_name": "KORYUU",
+      "banner": "236+PP KORYUU GEKIHA!",
+      "action_id": 82,
+      "icon_id": 4,
+      "template": "DASH_RUSH",
+      "motion": "236+PP",
+      "cost_mp": 50,
+      "invuln_frames": 24,
+      "hit_frames": [
+        2,
+        5,
+        8,
+        11
+      ],
+      "base_dmg": 20,
+      "reaction": 6,
+      "vel_x": 6.4,
+      "drag_x": 0.98,
+      "vel_h": 1.2,
+      "grav_h": 0.2,
+      "disp_end_age": 42,
+      "super_armor": true
+    },
+    {
+      "short_name": "DRAGON",
+      "banner": "ABCD SOURYUU TENSHIN!",
+      "action_id": 81,
+      "icon_id": 5,
+      "template": "TRANSFORM",
+      "motion": "ABCD",
+      "cost_mp": 50,
+      "invuln_frames": 48,
+      "hit_frames": [
+        5,
+        9,
+        13
+      ],
+      "base_dmg": 19,
+      "reaction": 6,
+      "reach_back": -60,
+      "reach_fwd": 64,
+      "h_min": 0,
+      "h_max": 128,
+      "z_half": 36,
+      "transform_frame": 16,
+      "super_armor": true
+    }
+  ],
+  "dragon_specials": [
+    {
+      "short_name": "HIRYUU",
+      "banner": "236+P HIRYUU KEN!",
+      "action_id": 85,
+      "icon_id": 6,
+      "template": "PROJECTILE",
+      "motion": "236+P",
+      "cost_mp": 0,
+      "proj_slot": 0,
+      "proj_fire_frame": 4,
+      "proj_speed": 6.6,
+      "proj_spawn_x": 28,
+      "proj_spawn_h": 44,
+      "base_dmg": 30,
+      "reaction": 4
+    },
+    {
+      "short_name": "RYUUJIN",
+      "banner": "623+P RYUUJIN KEN!",
+      "action_id": 42,
+      "icon_id": 7,
+      "template": "DP_RISING",
+      "motion": "623+P",
+      "cost_mp": 0,
+      "invuln_frames": 20,
+      "hit_frames": [
+        1,
+        4
+      ],
+      "base_dmg": 19,
+      "reaction": 6,
+      "vel_x": 4.2,
+      "drag_x": 0.96,
+      "vel_h": 6.6,
+      "grav_h": 0.34,
+      "disp_end_age": 28
+    },
+    {
+      "short_name": "FLAMEK",
+      "banner": "214+K RYUUSETSU KYAKU!",
+      "action_id": 97,
+      "icon_id": 8,
+      "template": "SPIN_AIR",
+      "motion": "214+K",
+      "cost_mp": 0,
+      "air_ok": true,
+      "hit_frames": [
+        2,
+        5,
+        7
+      ],
+      "base_dmg": 13,
+      "reaction": 6,
+      "vel_x": 6.8,
+      "drag_x": 0.985,
+      "vel_h": 2.8,
+      "grav_h": 0.14,
+      "disp_end_age": 32,
+      "hover_min_h": 12
+    },
+    {
+      "short_name": "SOURYUU",
+      "banner": "236+PP SOURYUU HA!",
+      "action_id": 89,
+      "icon_id": 9,
+      "template": "PROJECTILE",
+      "motion": "236+PP",
+      "cost_mp": 50,
+      "invuln_frames": 24,
+      "proj_slot": 2,
+      "proj_fire_frame": 5,
+      "proj_speed": 7.0,
+      "proj_spawn_x": 34,
+      "proj_spawn_h": 44,
+      "base_dmg": 24,
+      "reaction": 6,
+      "super_armor": true
+    }
+  ]
+}
